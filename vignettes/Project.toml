@@ -1,0 +1,32 @@
+[deps]
+BayesianNetworks = "47d2e50c-3d9a-425e-96fd-023c794d3c65"
+DecisionAnalysis = "6a9d793e-d09c-4461-8cb4-55c12d181024"
+Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
+ExpertElicitation = "9c78b49a-bc65-4265-a875-57edaa317240"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Markdown = "d6f4376e-aef5-505a-96c1-9c027394607a"
+Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+ResilienceCore = "e31f93f6-99b1-4a70-b0c5-c402beffe4e1"
+Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
+
+[sources]
+BayesianNetworks = {rev = "main", url = "https://github.com/ecorecipes/BayesianNetworks.jl"}
+DecisionAnalysis = {rev = "main", url = "https://github.com/ecorecipes/DecisionAnalysis.jl"}
+ExpertElicitation = {path = ".."}
+ResilienceCore = {rev = "main", url = "https://github.com/ecorecipes/ResilienceCore.jl"}
+
+[compat]
+BayesianNetworks = "0.1"
+DecisionAnalysis = "0.1"
+Distributions = "0.25"
+ExpertElicitation = "0.1"
+LinearAlgebra = "1"
+Markdown = "1"
+Plots = "1"
+Random = "1"
+ResilienceCore = "0.1"
+Statistics = "1"
+Tables = "1"
+julia = "1.13"

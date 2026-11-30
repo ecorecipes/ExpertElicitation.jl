@@ -1,0 +1,14 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+EcologicalInterfaces = "8e6d5b20-9a4f-4c72-b61e-3f2d7c8a9104"
+ExpertElicitation = "9c78b49a-bc65-4265-a875-57edaa317240"
+
+[sources]
+EcologicalInterfaces = {rev = "main", url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
+ExpertElicitation = {path = ".."}
+
+[compat]
+Documenter = "1"
+EcologicalInterfaces = "0.1"
+ExpertElicitation = "0.1"
+julia = "1.13"
