@@ -28,9 +28,6 @@ multi-criteria weight elicitation in Julia 1.13 for the `ecorecipes` ecosystem.
   [`ahp_group_weights`](@ref) (AIJ/AIP), von Winterfeldt & Edwards (1986)
   [`swing_weights`](@ref), Edwards & Barron (1994) [`smart_weights`](@ref) (SMART, SMARTS,
   and SMARTER ROC centroid weights), and [`ElicitationProtocolCard`](@ref).
-- **Strictly Catlab-free core (ADR 0009)**: zero dependency on `Catlab`, `GATlab`, or
-  `ACSets`, and zero definition or export of reserved categorical or regret identifiers;
-  see the [Categorical Blueprint](categorical.md).
 - **Ecosystem weak-dependency extensions**:
   - `DecisionAnalysis`: [`experts_to_credal_set`](@ref), [`elicited_sample_belief`](@ref),
     and [`elicited_additive_utility`](@ref).

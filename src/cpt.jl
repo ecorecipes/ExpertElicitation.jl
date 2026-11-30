@@ -270,7 +270,8 @@ P(X = \\mathrm{present} \\mid x) = 1 - P(X = \\mathrm{absent} \\mid x).
 ```
 
 State index `1` denotes the absent/off state (`:absent`), and state index `2` denotes the
-present/on state (`:present`). Forms a commutative monoid homomorphism into `([0, 1], ×, 1)`.
+present/on state (`:present`). Because active causes act independently, the probability of
+absence factors as a product over active parents regardless of parent ordering.
 """
 function noisy_or_cpt(inhibitor_probs::AbstractVector{<:Real};
                       leak::Real=0.0,

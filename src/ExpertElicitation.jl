@@ -30,8 +30,6 @@ Provides:
 - **Ecosystem interfaces & weak-dependency extensions**: [`ElicitedPrior`](@ref)
   implementing `EcologicalInterfaces.parameter_draws` and `draw_weights`, plus optional
   extensions for `DecisionAnalysis`, `BayesianNetworks`, and `ResilienceCore`.
-
-Strictly Catlab-free core (ADR 0009).
 """
 module ExpertElicitation
 
@@ -46,7 +44,7 @@ using SpecialFunctions: loggamma
 using Statistics: Statistics, mean, median, std, var
 using Tables: Tables
 
-# Exceptions (ADR 0013)
+# Exceptions
 export ElicitationError, QuantileOrderError, AHPConsistencyError, ElicitationFitError,
        MissingElicitationExtensionError
 
