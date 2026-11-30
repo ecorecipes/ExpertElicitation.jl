@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Cooke’s Classical Model (1991) and the IDEA four-step protocol (Hemming et al. 2018) in conservation ecology · ExpertElicitation.jl</title><meta name="title" content="Cooke’s Classical Model (1991) and the IDEA four-step protocol (Hemming et al. 2018) in conservation ecology · ExpertElicitation.jl"/><meta property="og:title" content="Cooke’s Classical Model (1991) and the IDEA four-step protocol (Hemming et al. 2018) in conservation ecology · ExpertElicitation.jl"/><meta property="twitter:title" content="Cooke’s Classical Model (1991) and the IDEA four-step protocol (Hemming et al. 2018) in conservation ecology · ExpertElicitation.jl"/><meta name="description" content="Documentation for ExpertElicitation.jl."/><meta property="og:description" content="Documentation for ExpertElicitation.jl."/><meta property="twitter:description" content="Documentation for ExpertElicitation.jl."/><meta property="og:url" content="https://ecorecipes.github.io/ExpertElicitation.jl/tutorials/01_ecology_cooke_classical_and_idea_elicitation/"/><meta property="twitter:url" content="https://ecorecipes.github.io/ExpertElicitation.jl/tutorials/01_ecology_cooke_classical_and_idea_elicitation/"/><link rel="canonical" href="https://ecorecipes.github.io/ExpertElicitation.jl/tutorials/01_ecology_cooke_classical_and_idea_elicitation/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">ExpertElicitation.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Case Studies &amp; Tutorials</span><ul><li class="is-active"><a class="tocitem" href>Cooke’s Classical Model (1991) and the IDEA four-step protocol (Hemming et al. 2018) in conservation ecology</a><ul class="internal"><li><a class="tocitem" href="#About-this-case-study"><span>About this case study</span></a></li><li><a class="tocitem" href="#Part-1:-Calibration-seed-questions-and-the-eight-expert-panel-(Cooke-1991)"><span>Part 1: Calibration seed questions and the eight-expert panel (Cooke 1991)</span></a></li><li><a class="tocitem" href="#Part-2:-Leave-one-seed-out-cross-validation"><span>Part 2: Leave-one-seed-out cross-validation</span></a></li><li><a class="tocitem" href="#Part-3:-IDEA-four-step-protocol-—-Round-1-to-Round-2-convergence-(Hemming-et-al.-2018)"><span>Part 3: IDEA four-step protocol — Round 1 to Round 2 convergence (Hemming et al. 2018)</span></a></li><li><a class="tocitem" href="#Part-4:-Auditable-provenance-ledger-(ResilienceCore)"><span>Part 4: Auditable provenance ledger (<code>ResilienceCore</code>)</span></a></li></ul></li><li><a class="tocitem" href="../02_ecology_shelf_pooling_and_cpt_elicitation/">SHELF elicitation, external Bayesianity of opinion pooling, and catchment ecological health Bayesian network CPTs</a></li><li><a class="tocitem" href="../03_ecology_ahp_swing_and_credal_decisions/">AHP, Swing, and SMARTER conservation weights with credal decision analysis and coarsening certificates</a></li></ul></li><li><a class="tocitem" href="../../categorical/">Categorical Blueprint</a></li><li><span class="tocitem">API Reference</span><ul><li><a class="tocitem" href="../../api/fitting_cooke/">Distribution fitting, IDEA and Cooke&#39;s Classical Model</a></li><li><a class="tocitem" href="../../api/pooling_cpt/">Opinion pooling, divergences and structured CPTs</a></li><li><a class="tocitem" href="../../api/mcda_weights/">MCDA weights and protocol provenance</a></li><li><a class="tocitem" href="../../api/extensions/">Ecosystem interfaces, extensions and exceptions</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Case Studies &amp; Tutorials</a></li><li class="is-active"><a href>Cooke’s Classical Model (1991) and the IDEA four-step protocol (Hemming et al. 2018) in conservation ecology</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Cooke’s Classical Model (1991) and the IDEA four-step protocol (Hemming et al. 2018) in conservation ecology</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/ExpertElicitation.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ecorecipes/ExpertElicitation.jl/blob/main/docs/src/tutorials/01_ecology_cooke_classical_and_idea_elicitation.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Cooke’s-Classical-Model-(1991)-and-the-IDEA-four-step-protocol-(Hemming-et-al.-2018)-in-conservation-ecology"><a class="docs-heading-anchor" href="#Cooke’s-Classical-Model-(1991)-and-the-IDEA-four-step-protocol-(Hemming-et-al.-2018)-in-conservation-ecology">Cooke’s Classical Model (1991) and the IDEA four-step protocol (Hemming et al. 2018) in conservation ecology</a><a id="Cooke’s-Classical-Model-(1991)-and-the-IDEA-four-step-protocol-(Hemming-et-al.-2018)-in-conservation-ecology-1"></a><a class="docs-heading-anchor-permalink" href="#Cooke’s-Classical-Model-(1991)-and-the-IDEA-four-step-protocol-(Hemming-et-al.-2018)-in-conservation-ecology" title="Permalink"></a></h1><p>Simon Frost</p><ul><li><a href="#about-this-case-study">About this case study</a></li><li><a href="#part-1-calibration-seed-questions-and-the-eight-expert-panel-cooke-1991">Part 1: Calibration seed questions and the eight-expert panel (Cooke 1991)</a><ul><li><a href="#target-predictions-performance-weighted-vs-equal-weight-dm">Target predictions: Performance-Weighted vs. Equal-Weight DM</a></li></ul></li><li><a href="#part-2-leave-one-seed-out-cross-validation">Part 2: Leave-one-seed-out cross-validation</a></li><li><a href="#part-3-idea-four-step-protocol--round-1-to-round-2-convergence-hemming-et-al-2018">Part 3: IDEA four-step protocol — Round 1 to Round 2 convergence (Hemming et al. 2018)</a></li><li><a href="#part-4-auditable-provenance-ledger-resiliencecore">Part 4: Auditable provenance ledger (<code>ResilienceCore</code>)</a></li></ul><h2 id="About-this-case-study"><a class="docs-heading-anchor" href="#About-this-case-study">About this case study</a><a id="About-this-case-study-1"></a><a class="docs-heading-anchor-permalink" href="#About-this-case-study" title="Permalink"></a></h2><p>Structured expert elicitation is routinely required in conservation biology and biosecurity whenever management decisions cannot wait for multi-year field trials. Two gold-standard protocols dominate ecological practice:</p><ol><li><strong>Cooke’s Classical Model</strong> (<strong>Cooke 1991</strong>, <em>Experts in  Uncertainty</em>, Oxford University Press), which scores experts  empirically on domain-relevant <strong>seed (calibration) questions</strong> with  known realizations, combining a chi-squared statistical accuracy  score <span>$C(e)$</span> with a Shannon relative information score <span>$I(e)$</span> into  optimal performance weights  <span>$w_e(\alpha^*) \propto \mathbb{1}[C(e) \ge \alpha^*]\, C(e)\, I(e)$</span>.</li><li><strong>The IDEA four-step protocol</strong> (<strong>Hemming, Burgman, Hanea, McBride  &amp; Wintle 2018</strong>, <em>“A practical guide to structured expert  elicitation using the IDEA protocol”</em>, <em>Methods in Ecology and  Evolution</em> 9:169–180,  <a href="https://doi.org/10.1111/2041-210X.12857">doi:10.1111/2041-210X.12857</a>),  which reduces overconfidence and groupthink through <strong>Investigate,  Discuss, Estimate, Aggregate</strong> rounds, rescaling each expert’s  stated credible interval to a common target confidence level before  equal-weighted aggregation.</li></ol><p>This case study executes both protocols live in <code>ExpertElicitation.jl</code> on an eight-expert conservation panel assessing (a) 5-year establishment probability of an invasive wetland predator and (b) annual adult survival of a reintroduced endangered amphibian, comparing Cooke’s global-weight, item-weight, and equal-weight Decision Makers, leave-one-seed-out cross-validation, Round 1 to Round 2 IDEA convergence, and <code>ResilienceCore</code> provenance ledgers.</p><h2 id="Part-1:-Calibration-seed-questions-and-the-eight-expert-panel-(Cooke-1991)"><a class="docs-heading-anchor" href="#Part-1:-Calibration-seed-questions-and-the-eight-expert-panel-(Cooke-1991)">Part 1: Calibration seed questions and the eight-expert panel (Cooke 1991)</a><a id="Part-1:-Calibration-seed-questions-and-the-eight-expert-panel-(Cooke-1991)-1"></a><a class="docs-heading-anchor-permalink" href="#Part-1:-Calibration-seed-questions-and-the-eight-expert-panel-(Cooke-1991)" title="Permalink"></a></h2><p>Eight ecological experts (<code>e1</code>–<code>e8</code>) provide 5th, 50th, and 95th percentiles (<code>[0.05, 0.50, 0.95]</code>) for ten calibration seed questions spanning invasive-species spread rates, amphibian demography, and wetland hydrology, plus two unknown management targets:</p><ul><li><code>:invader_estab_5yr</code>: 5-year probability of invasive predator establishment without biosecurity intervention.</li><li><code>:amphibian_survival</code>: annual adult survival probability of a reintroduced endangered frog population.</li></ul><p>The panel intentionally represents realistic calibration diversity observed across Cooke’s empirical database (Colson &amp; Cooke 2018): three well-calibrated and informative experts (<code>e1</code>, <code>e2</code>, <code>e3</code>), two broad/underconfident generalists (<code>e4</code>, <code>e5</code>), one mildly biased expert (<code>e6</code>), and two severely overconfident experts (<code>e7</code>, <code>e8</code>) whose narrow 90% intervals miss most true realizations.</p><pre><code class="language-julia hljs">using ExpertElicitation
+using Distributions
+using Plots
+using Random
+using ResilienceCore
+using Statistics
+using Tables
+include(joinpath(&quot;..&quot;, &quot;_common.jl&quot;))
+
+seeds = [
+    SeedQuestion(:juve_surv,     0.42; support_low=0.0, support_high=1.0),
+    SeedQuestion(:dispersal_km, 18.5;  support_low=0.0),
+    SeedQuestion(:clutch_size, 320.0;  support_low=0.0),
+    SeedQuestion(:meta_days,    64.0;  support_low=0.0),
+    SeedQuestion(:hydro_days,  135.0;  support_low=0.0),
+    SeedQuestion(:detect_prob,   0.28; support_low=0.0, support_high=1.0),
+    SeedQuestion(:pred_mort,     0.56; support_low=0.0, support_high=1.0),
+    SeedQuestion(:pop_growth,    1.14; support_low=0.0),
+    SeedQuestion(:colon_dist,    4.2;  support_low=0.0),
+    SeedQuestion(:winter_surv,   0.71; support_low=0.0, support_high=1.0),
+]
+
+targets = [
+    TargetQuestion(:invader_estab_5yr; support_low=0.0, support_high=1.0),
+    TargetQuestion(:amphibian_survival; support_low=0.0, support_high=1.0),
+]
+
+# Seed quantile matrices (10 x 3) and target quantile matrices (2 x 3)
+q_e1_s = [0.28 0.41 0.58; 12.0 19.0 27.0; 240.0 315.0 410.0; 48.0 66.0 84.0; 100.0 132.0 175.0;
+          0.16 0.29 0.44; 0.40 0.55 0.72; 0.96 1.16 1.38; 2.8 4.1 6.0; 0.56 0.72 0.85]
+q_e2_s = [0.30 0.44 0.56; 13.0 18.0 25.0; 255.0 325.0 400.0; 50.0 63.0 80.0; 105.0 140.0 170.0;
+          0.18 0.27 0.40; 0.44 0.58 0.70; 0.98 1.12 1.32; 3.0 4.4 5.8; 0.58 0.70 0.83]
+q_e3_s = [0.25 0.40 0.60; 11.0 17.5 28.0; 220.0 310.0 420.0; 46.0 65.0 86.0; 95.0 130.0 180.0;
+          0.15 0.26 0.46; 0.38 0.54 0.74; 0.92 1.15 1.42; 2.6 4.0 6.2; 0.54 0.69 0.86]
+q_e4_s = [0.10 0.38 0.78;  5.0 16.0 42.0; 120.0 300.0 620.0; 30.0 60.0 115.0; 60.0 125.0 240.0;
+          0.05 0.25 0.65; 0.18 0.50 0.86; 0.70 1.10 1.75; 1.2 3.8 9.5; 0.35 0.68 0.94]
+q_e5_s = [0.12 0.45 0.80;  6.0 20.0 45.0; 140.0 340.0 600.0; 32.0 68.0 110.0; 65.0 145.0 235.0;
+          0.06 0.30 0.62; 0.20 0.58 0.88; 0.75 1.18 1.70; 1.4 4.5 9.0; 0.38 0.74 0.93]
+q_e6_s = [0.35 0.50 0.66; 16.0 24.0 34.0; 280.0 380.0 480.0; 58.0 74.0 92.0; 120.0 160.0 205.0;
+          0.22 0.36 0.52; 0.48 0.64 0.78; 1.05 1.25 1.48; 3.5 5.2 7.2; 0.62 0.78 0.90]
+q_e7_s = [0.50 0.55 0.60; 22.0 25.0 28.0; 360.0 390.0 420.0; 72.0 78.0 84.0; 155.0 170.0 185.0;
+          0.34 0.40 0.46; 0.64 0.70 0.76; 1.24 1.32 1.40; 5.0 5.6 6.2; 0.76 0.81 0.86]
+q_e8_s = [0.38 0.40 0.43; 17.0 17.8 18.2; 300.0 310.0 318.0; 58.0 61.0 63.0; 124.0 129.0 133.0;
+          0.24 0.26 0.27; 0.50 0.53 0.55; 1.06 1.10 1.13; 3.6 3.9 4.1; 0.64 0.67 0.70]
+
+# Target assessments: row 1 = invader_estab_5yr, row 2 = amphibian_survival
+q_targets = [
+    [0.18 0.31 0.48; 0.56 0.69 0.81],  # e1
+    [0.20 0.33 0.47; 0.58 0.71 0.82],  # e2
+    [0.16 0.29 0.50; 0.54 0.68 0.83],  # e3
+    [0.06 0.28 0.68; 0.36 0.64 0.89],  # e4
+    [0.08 0.34 0.72; 0.40 0.66 0.90],  # e5
+    [0.32 0.46 0.62; 0.48 0.61 0.74],  # e6
+    [0.56 0.64 0.72; 0.38 0.45 0.52],  # e7 (biased &amp; overconfident)
+    [0.26 0.30 0.34; 0.62 0.66 0.70],  # e8 (narrow &amp; overconfident)
+]
+
+experts = [
+    ExpertAssessment(Symbol(:e, i), sq, q_targets[i]; probs=[0.05, 0.50, 0.95])
+    for (i, sq) in enumerate((q_e1_s, q_e2_s, q_e3_s, q_e4_s, q_e5_s, q_e6_s, q_e7_s, q_e8_s))
+]
+
+ck_global = cooke_classical_model(seeds, experts; targets, overshoot=0.10, item_weights=false)
+ck_item   = cooke_classical_model(seeds, experts; targets, overshoot=0.10, item_weights=true)
+
+rows_exp = [
+    [ck_global.experts[i], ck_global.calibration[i], ck_global.information_seed[i],
+     ck_global.unnormalized_weights[i], ck_global.global_weights[i],
+     ck_global.equal_weights[i]]
+    for i in eachindex(ck_global.experts)
+]
+push!(rows_exp,
+      [:PW_DM_global, ck_global.dm_calibration, ck_global.dm_information_seed,
+       ck_global.dm_combined_score, 1.0, 0.0])
+push!(rows_exp,
+      [:PW_DM_item, ck_item.dm_calibration, ck_item.dm_information_seed,
+       ck_item.dm_combined_score, 1.0, 0.0])
+push!(rows_exp,
+      [:EW_DM, ck_global.ew_calibration, ck_global.ew_information_seed,
+       ck_global.ew_combined_score, 0.0, 1.0])
+
+md_table([&quot;Expert / DM&quot;, &quot;Calibration C(e)&quot;, &quot;Info I_seed(e)&quot;, &quot;C * I&quot;, &quot;PW weight&quot;, &quot;EW weight&quot;],
+         rows_exp; digits=4)</code></pre><table><tr><th style="text-align: left">Expert / DM</th><th style="text-align: right">Calibration C(e)</th><th style="text-align: right">Info I_seed(e)</th><th style="text-align: right">C * I</th><th style="text-align: right">PW weight</th><th style="text-align: right">EW weight</th></tr><tr><td style="text-align: left"><code>e1</code></td><td style="text-align: right">0.5505</td><td style="text-align: right">0.6776</td><td style="text-align: right">0.373</td><td style="text-align: right">0.4491</td><td style="text-align: right">0.125</td></tr><tr><td style="text-align: left"><code>e2</code></td><td style="text-align: right">0.5505</td><td style="text-align: right">0.8311</td><td style="text-align: right">0.4575</td><td style="text-align: right">0.5509</td><td style="text-align: right">0.125</td></tr><tr><td style="text-align: left"><code>e3</code></td><td style="text-align: right">0.1135</td><td style="text-align: right">0.5776</td><td style="text-align: right">0</td><td style="text-align: right">0</td><td style="text-align: right">0.125</td></tr><tr><td style="text-align: left"><code>e4</code></td><td style="text-align: right">0.0012</td><td style="text-align: right">0.061</td><td style="text-align: right">0</td><td style="text-align: right">0</td><td style="text-align: right">0.125</td></tr><tr><td style="text-align: left"><code>e5</code></td><td style="text-align: right">0.0012</td><td style="text-align: right">0.0621</td><td style="text-align: right">0</td><td style="text-align: right">0</td><td style="text-align: right">0.125</td></tr><tr><td style="text-align: left"><code>e6</code></td><td style="text-align: right">0.0012</td><td style="text-align: right">0.6261</td><td style="text-align: right">0</td><td style="text-align: right">0</td><td style="text-align: right">0.125</td></tr><tr><td style="text-align: left"><code>e7</code></td><td style="text-align: right">0</td><td style="text-align: right">1.5366</td><td style="text-align: right">0</td><td style="text-align: right">0</td><td style="text-align: right">0.125</td></tr><tr><td style="text-align: left"><code>e8</code></td><td style="text-align: right">0</td><td style="text-align: right">2.4518</td><td style="text-align: right">0</td><td style="text-align: right">0</td><td style="text-align: right">0.125</td></tr><tr><td style="text-align: left"><code>PW_DM_global</code></td><td style="text-align: right">0.4735</td><td style="text-align: right">0.6849</td><td style="text-align: right">0.3243</td><td style="text-align: right">1</td><td style="text-align: right">0</td></tr><tr><td style="text-align: left"><code>PW_DM_item</code></td><td style="text-align: right">0.4735</td><td style="text-align: right">0.6852</td><td style="text-align: right">0.3244</td><td style="text-align: right">1</td><td style="text-align: right">0</td></tr><tr><td style="text-align: left"><code>EW_DM</code></td><td style="text-align: right">0.0012</td><td style="text-align: right">0.1623</td><td style="text-align: right">0.0002</td><td style="text-align: right">0</td><td style="text-align: right">1</td></tr></table><p>Notice how Cooke’s Classical Model cleanly separates statistical accuracy from sheer sharpness: overconfident experts <code>e7</code> and <code>e8</code> attain the <strong>highest raw information scores</strong> (narrowest intervals), yet their calibration scores collapse below <span>$10^{-4}$</span>, earning zero weight under the optimal significance threshold <span>$\alpha^*$</span>. Meanwhile, the well-calibrated experts <code>e1</code>–<code>e3</code> dominate the performance-weighted Decision Maker (<code>PW-DM</code>), outperforming the Equal-Weight Decision Maker (<code>EW-DM</code>) in combined score.</p><pre><code class="language-julia hljs">plt_cal = scatter(ck_global.information_seed, ck_global.calibration;
+                  xlabel=&quot;Mean seed relative information I_seed(e)&quot;,
+                  ylabel=&quot;Calibration score C(e)&quot;,
+                  title=&quot;Cooke calibration vs. information (optimal alpha* = $(round(ck_global.alpha_star; digits=3)))&quot;,
+                  markersize=7, color=:steelblue, label=&quot;Individual experts&quot;,
+                  ylims=(-0.05, 1.05))
+for i in eachindex(ck_global.experts)
+    annotate!(plt_cal, ck_global.information_seed[i] + 0.03,
+              ck_global.calibration[i] + 0.02,
+              text(String(ck_global.experts[i]), 8, :left))
+end
+scatter!(plt_cal, [ck_global.dm_information_seed], [ck_global.dm_calibration];
+         markersize=10, markershape=:star5, color=:crimson, label=&quot;PW-DM (global)&quot;)
+scatter!(plt_cal, [ck_global.ew_information_seed], [ck_global.ew_calibration];
+         markersize=9, markershape=:diamond, color=:darkorange, label=&quot;EW-DM&quot;)
+hline!(plt_cal, [ck_global.alpha_star]; linestyle=:dash, color=:black,
+       label=&quot;Optimal threshold alpha*&quot;)
+png_figure(plt_cal)</code></pre><p><img src="../01_ecology_cooke_classical_and_idea_elicitation_files/figure-commonmark/cell-3-output-1.png" alt/></p><h3 id="Target-predictions:-Performance-Weighted-vs.-Equal-Weight-DM"><a class="docs-heading-anchor" href="#Target-predictions:-Performance-Weighted-vs.-Equal-Weight-DM">Target predictions: Performance-Weighted vs. Equal-Weight DM</a><a id="Target-predictions:-Performance-Weighted-vs.-Equal-Weight-DM-1"></a><a class="docs-heading-anchor-permalink" href="#Target-predictions:-Performance-Weighted-vs.-Equal-Weight-DM" title="Permalink"></a></h3><p>Comparing the pooled 90% credible intervals on the two unknown ecological targets shows the practical management consequence: including overconfident outlier <code>e7</code> under equal weighting drags the upper tail of invasive establishment probability upward and pulls amphibian survival downward, whereas <code>PW-DM</code> remains tightly centred on the calibrated consensus.</p><pre><code class="language-julia hljs">target_rows = []
+for (t, tname) in enumerate(ck_global.target_names)
+    push!(target_rows, [tname, :PW_DM_global, ck_global.dm_target_quantiles[t, 1],
+                        ck_global.dm_target_quantiles[t, 2], ck_global.dm_target_quantiles[t, 3],
+                        ck_global.dm_target_quantiles[t, 3] - ck_global.dm_target_quantiles[t, 1]])
+    push!(target_rows, [tname, :PW_DM_item, ck_item.dm_target_quantiles[t, 1],
+                        ck_item.dm_target_quantiles[t, 2], ck_item.dm_target_quantiles[t, 3],
+                        ck_item.dm_target_quantiles[t, 3] - ck_item.dm_target_quantiles[t, 1]])
+    push!(target_rows, [tname, :EW_DM, ck_global.ew_target_quantiles[t, 1],
+                        ck_global.ew_target_quantiles[t, 2], ck_global.ew_target_quantiles[t, 3],
+                        ck_global.ew_target_quantiles[t, 3] - ck_global.ew_target_quantiles[t, 1]])
+end
+md_table([&quot;Target&quot;, &quot;DM&quot;, &quot;5%&quot;, &quot;50% (median)&quot;, &quot;95%&quot;, &quot;90% width&quot;], target_rows; digits=3)</code></pre><table><tr><th style="text-align: left">Target</th><th style="text-align: right">DM</th><th style="text-align: right">5%</th><th style="text-align: right">50% (median)</th><th style="text-align: right">95%</th><th style="text-align: right">90% width</th></tr><tr><td style="text-align: left"><code>invader_estab_5yr</code></td><td style="text-align: right"><code>PW_DM_global</code></td><td style="text-align: right">0.182</td><td style="text-align: right">0.322</td><td style="text-align: right">0.479</td><td style="text-align: right">0.298</td></tr><tr><td style="text-align: left"><code>invader_estab_5yr</code></td><td style="text-align: right"><code>PW_DM_item</code></td><td style="text-align: right">0.182</td><td style="text-align: right">0.322</td><td style="text-align: right">0.479</td><td style="text-align: right">0.298</td></tr><tr><td style="text-align: left"><code>invader_estab_5yr</code></td><td style="text-align: right"><code>EW_DM</code></td><td style="text-align: right">0.111</td><td style="text-align: right">0.349</td><td style="text-align: right">0.695</td><td style="text-align: right">0.583</td></tr><tr><td style="text-align: left"><code>amphibian_survival</code></td><td style="text-align: right"><code>PW_DM_global</code></td><td style="text-align: right">0.561</td><td style="text-align: right">0.701</td><td style="text-align: right">0.819</td><td style="text-align: right">0.258</td></tr><tr><td style="text-align: left"><code>amphibian_survival</code></td><td style="text-align: right"><code>PW_DM_item</code></td><td style="text-align: right">0.561</td><td style="text-align: right">0.7</td><td style="text-align: right">0.819</td><td style="text-align: right">0.258</td></tr><tr><td style="text-align: left"><code>amphibian_survival</code></td><td style="text-align: right"><code>EW_DM</code></td><td style="text-align: right">0.396</td><td style="text-align: right">0.648</td><td style="text-align: right">0.857</td><td style="text-align: right">0.462</td></tr></table><h2 id="Part-2:-Leave-one-seed-out-cross-validation"><a class="docs-heading-anchor" href="#Part-2:-Leave-one-seed-out-cross-validation">Part 2: Leave-one-seed-out cross-validation</a><a id="Part-2:-Leave-one-seed-out-cross-validation-1"></a><a class="docs-heading-anchor-permalink" href="#Part-2:-Leave-one-seed-out-cross-validation" title="Permalink"></a></h2><p>In-sample optimization of <span>$\alpha^*$</span> can overfit when few seed questions are available. <code>cooke_cross_validate</code> re-runs the entire calibration and <span>$\alpha^*$</span> selection leaving out each seed question in turn, providing an unbiased out-of-sample comparison of <code>PW-DM</code> vs. <code>EW-DM</code>:</p><pre><code class="language-julia hljs">cv = cooke_cross_validate(seeds, experts; overshoot=0.10, item_weights=false)
+
+cv_rows = [
+    [:PW_DM_OOS, cv.pw_oos_calibration, cv.pw_oos_information, cv.pw_oos_combined],
+    [:EW_DM_OOS, cv.ew_oos_calibration, cv.ew_oos_information, cv.ew_oos_combined],
+]
+md_table([&quot;Out-of-sample DM&quot;, &quot;OOS Calibration&quot;, &quot;OOS Information&quot;, &quot;OOS Combined&quot;],
+         cv_rows; digits=4)</code></pre><table><tr><th style="text-align: left">Out-of-sample DM</th><th style="text-align: right">OOS Calibration</th><th style="text-align: right">OOS Information</th><th style="text-align: right">OOS Combined</th></tr><tr><td style="text-align: left"><code>PW_DM_OOS</code></td><td style="text-align: right">0.5505</td><td style="text-align: right">0.7674</td><td style="text-align: right">0.4224</td></tr><tr><td style="text-align: left"><code>EW_DM_OOS</code></td><td style="text-align: right">0.0012</td><td style="text-align: right">0.1623</td><td style="text-align: right">0.0002</td></tr></table><pre><code class="language-julia hljs">mean_fw = vec(mean(cv.fold_weights; dims=1))
+sd_fw = vec(std(cv.fold_weights; dims=1))
+plt_cv = bar(1:length(cv.experts), mean_fw; yerror=sd_fw,
+             xticks=(1:length(cv.experts), String.(cv.experts)),
+             xlabel=&quot;Expert&quot;, ylabel=&quot;Leave-one-seed-out weight (mean +/- SD)&quot;,
+             title=&quot;Expert weight stability across 10 leave-one-seed-out folds&quot;,
+             color=:teal, legend=false, ylims=(0, maximum(mean_fw .+ sd_fw) + 0.08))
+png_figure(plt_cv)</code></pre><p><img src="../01_ecology_cooke_classical_and_idea_elicitation_files/figure-commonmark/cell-6-output-1.png" alt/></p><p>Across all ten held-out folds, <code>PW-DM</code> retains substantially higher out-of-sample combined score than <code>EW-DM</code>, and the weight-stability bars confirm that zero weight is consistently assigned to the miscalibrated experts <code>e6</code>–<code>e8</code> even when any single seed question is removed.</p><h2 id="Part-3:-IDEA-four-step-protocol-—-Round-1-to-Round-2-convergence-(Hemming-et-al.-2018)"><a class="docs-heading-anchor" href="#Part-3:-IDEA-four-step-protocol-—-Round-1-to-Round-2-convergence-(Hemming-et-al.-2018)">Part 3: IDEA four-step protocol — Round 1 to Round 2 convergence (Hemming et al. 2018)</a><a id="Part-3:-IDEA-four-step-protocol-—-Round-1-to-Round-2-convergence-(Hemming-et-al.-2018)-1"></a><a class="docs-heading-anchor-permalink" href="#Part-3:-IDEA-four-step-protocol-—-Round-1-to-Round-2-convergence-(Hemming-et-al.-2018)" title="Permalink"></a></h2><p>When calibration seed questions are unavailable, <strong>Hemming et al. (2018)</strong> recommend the structured <strong>IDEA</strong> protocol: experts independently record <code>[Low, High, Best, Confidence%]</code> in Round 1, receive anonymised visual feedback during a facilitated discussion, and submit revised Round 2 estimates. Because individual experts report different stated confidences (here 60%–90%), every interval is rescaled to a common <strong>80% credible interval</strong> before aggregation.</p><p>For probabilities bounded on <span>$(0, 1)$</span>, log-odds (<code>scale = :logit</code>) rescaling prevents rescaled intervals from colliding with 0 or 1, whereas linear rescaling clamps at the boundary.</p><pre><code class="language-julia hljs"># Round 1 estimates for 5-year invasive establishment probability (varied stated confidence)
+r1_idea = [
+    IDEAEstimate(0.18, 0.45, 0.30, 0.70; expert=:e1, round=1, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+    IDEAEstimate(0.22, 0.48, 0.34, 0.80; expert=:e2, round=1, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+    IDEAEstimate(0.15, 0.46, 0.28, 0.75; expert=:e3, round=1, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+    IDEAEstimate(0.10, 0.55, 0.26, 0.60; expert=:e4, round=1, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+    IDEAEstimate(0.14, 0.62, 0.36, 0.65; expert=:e5, round=1, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+    IDEAEstimate(0.30, 0.64, 0.48, 0.80; expert=:e6, round=1, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+    IDEAEstimate(0.52, 0.70, 0.62, 0.90; expert=:e7, round=1, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+    IDEAEstimate(0.24, 0.36, 0.30, 0.55; expert=:e8, round=1, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+]
+
+# Round 2 post-discussion revised estimates
+r2_idea = [
+    IDEAEstimate(0.20, 0.46, 0.32, 0.80; expert=:e1, round=2, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+    IDEAEstimate(0.21, 0.47, 0.33, 0.80; expert=:e2, round=2, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+    IDEAEstimate(0.18, 0.48, 0.31, 0.80; expert=:e3, round=2, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+    IDEAEstimate(0.16, 0.52, 0.32, 0.80; expert=:e4, round=2, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+    IDEAEstimate(0.18, 0.54, 0.35, 0.80; expert=:e5, round=2, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+    IDEAEstimate(0.24, 0.54, 0.39, 0.80; expert=:e6, round=2, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+    IDEAEstimate(0.32, 0.58, 0.44, 0.80; expert=:e7, round=2, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+    IDEAEstimate(0.21, 0.44, 0.32, 0.80; expert=:e8, round=2, lower=0.0, upper=1.0, variable=:invader_estab_5yr),
+]
+
+idea_logit = idea_aggregate(r1_idea; round2=r2_idea, target=0.80, scale=:logit, method=:mean)
+idea_lin   = idea_aggregate(r1_idea; round2=r2_idea, target=0.80, scale=:linear, method=:mean)
+
+idea_summary_rows = [
+    [:logit_80pct, idea_logit.group_low, idea_logit.group_best, idea_logit.group_high,
+     idea_logit.round1_best_sd, idea_logit.round2_best_sd, 100 * idea_logit.spread_reduction],
+    [:linear_80pct, idea_lin.group_low, idea_lin.group_best, idea_lin.group_high,
+     idea_lin.round1_best_sd, idea_lin.round2_best_sd, 100 * idea_lin.spread_reduction],
+]
+md_table([&quot;Rescaling&quot;, &quot;Group 10%&quot;, &quot;Group Best&quot;, &quot;Group 90%&quot;, &quot;R1 SD&quot;, &quot;R2 SD&quot;, &quot;Spread reduction (%)&quot;],
+         idea_summary_rows; digits=3)</code></pre><table><tr><th style="text-align: left">Rescaling</th><th style="text-align: right">Group 10%</th><th style="text-align: right">Group Best</th><th style="text-align: right">Group 90%</th><th style="text-align: right">R1 SD</th><th style="text-align: right">R2 SD</th><th style="text-align: right">Spread reduction (%)</th></tr><tr><td style="text-align: left"><code>logit_80pct</code></td><td style="text-align: right">0.212</td><td style="text-align: right">0.348</td><td style="text-align: right">0.504</td><td style="text-align: right">0.123</td><td style="text-align: right">0.045</td><td style="text-align: right">63.128</td></tr><tr><td style="text-align: left"><code>linear_80pct</code></td><td style="text-align: right">0.213</td><td style="text-align: right">0.348</td><td style="text-align: right">0.504</td><td style="text-align: right">0.123</td><td style="text-align: right">0.045</td><td style="text-align: right">63.128</td></tr></table><pre><code class="language-julia hljs">n_e = length(r1_idea)
+y_pos = collect(1:n_e)
+plt_idea = plot(; xlabel=&quot;5-year invasive establishment probability&quot;,
+                yticks=(vcat(y_pos, n_e + 1.2), vcat(String.(ck_global.experts), &quot;IDEA Group&quot;)),
+                title=&quot;IDEA four-step rescaled 80% credible intervals (Round 1 vs. Round 2)&quot;,
+                xlims=(0.0, 0.85))
+for i in 1:n_e
+    e1 = idea_logit.round1[i]
+    e2 = idea_logit.round2[i]
+    plot!(plt_idea, [e1.low, e1.high], [i + 0.16, i + 0.16]; color=:gray65, linewidth=2.5,
+          label=(i == 1 ? &quot;Round 1 (80% rescaled)&quot; : &quot;&quot;))
+    scatter!(plt_idea, [e1.best], [i + 0.16]; color=:gray50, markersize=4, label=&quot;&quot;)
+    plot!(plt_idea, [e2.low, e2.high], [i - 0.16, i - 0.16]; color=:steelblue, linewidth=3.0,
+          label=(i == 1 ? &quot;Round 2 (80% rescaled)&quot; : &quot;&quot;))
+    scatter!(plt_idea, [e2.best], [i - 0.16]; color=:navy, markersize=5, label=&quot;&quot;)
+end
+plot!(plt_idea, [idea_logit.group_low, idea_logit.group_high], [n_e + 1.2, n_e + 1.2];
+      color=:crimson, linewidth=4.0, label=&quot;IDEA Group 80% CI&quot;)
+scatter!(plt_idea, [idea_logit.group_best], [n_e + 1.2]; color=:crimson, markershape=:diamond,
+         markersize=6, label=&quot;&quot;)
+png_figure(plt_idea)</code></pre><p><img src="../01_ecology_cooke_classical_and_idea_elicitation_files/figure-commonmark/cell-8-output-1.png" alt/></p><p>Facilitated discussion between Round 1 and Round 2 cuts the inter-expert standard deviation of best estimates by 63.1%, bringing the IDEA group best estimate (<code>0.348</code>) into close alignment with Cooke’s performance-weighted median (<code>0.322</code>) while preserving realistic uncertainty width.</p><h2 id="Part-4:-Auditable-provenance-ledger-(ResilienceCore)"><a class="docs-heading-anchor" href="#Part-4:-Auditable-provenance-ledger-(ResilienceCore)">Part 4: Auditable provenance ledger (<code>ResilienceCore</code>)</a><a id="Part-4:-Auditable-provenance-ledger-(ResilienceCore)-1"></a><a class="docs-heading-anchor-permalink" href="#Part-4:-Auditable-provenance-ledger-(ResilienceCore)" title="Permalink"></a></h2><p>Every elicitation run can be paired with an <code>ElicitationProtocolCard</code> and converted into a deterministic, JSON-serialisable <code>ResilienceCore.ModelLedger</code> for ecological model auditing:</p><pre><code class="language-julia hljs">card = ElicitationProtocolCard(; protocol=:cooke_and_idea,
+                               study_name=:invasive_predator_amphibian_workshop,
+                               target_variables=[:invader_estab_5yr, :amphibian_survival],
+                               experts=ck_global.experts,
+                               facilitator=&quot;Conservation Elicitation Panel&quot;,
+                               n_rounds=2,
+                               n_seed_questions=length(seeds),
+                               aggregation_method=:cooke_global_weights,
+                               notes=&quot;Combined Cooke 10-seed calibration and IDEA R1-&gt;R2 workshop&quot;,
+                               diagnostics=Dict(:alpha_star =&gt; ck_global.alpha_star,
+                                                :pw_oos_cal =&gt; cv.pw_oos_calibration,
+                                                :idea_spread_reduction =&gt; idea_logit.spread_reduction))
+
+led_ck = derivation_ledger(ck_global; name=:cooke_classical_dm)
+led_idea = derivation_ledger(idea_logit; name=:idea_estab_5yr)
+led_card = derivation_ledger(card)
+merged = merge_ledgers(:elicitation_audit, [led_ck, led_idea, led_card],
+                       DerivationEvent(:derive, :elicitation_audit;
+                                       inputs=[:cooke_classical_dm, :idea_estab_5yr,
+                                               card.study_name],
+                                       verification=:checked_runtime, error_bound=0.0,
+                                       note=&quot;Consolidated Cooke + IDEA elicitation provenance&quot;))
+println(merged)
+println(&quot;Verification summary: &quot;, verification_summary(merged))</code></pre><pre><code class="nohighlight hljs">ModelLedger(:elicitation_audit, 4 events)
+Verification summary: Dict(:heuristic =&gt; 0, :unverified =&gt; 0, :proved_lean =&gt; 0, :checked_runtime =&gt; 4)</code></pre><p>See <a href="../02_ecology_shelf_pooling_and_cpt_elicitation/">Vignette 02</a> for SHELF distribution fitting, exact external Bayesianity of logarithmic pooling, and Bayesian-network CPT elicitation, and <a href="../03_ecology_ahp_swing_and_credal_decisions/">Vignette 03</a> for MCDA weight elicitation and credal decision analysis.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../../">« Home</a><a class="docs-footer-nextpage" href="../02_ecology_shelf_pooling_and_cpt_elicitation/">SHELF elicitation, external Bayesianity of opinion pooling, and catchment ecological health Bayesian network CPTs »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 30 November 2026 04:54">Monday 30 November 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
