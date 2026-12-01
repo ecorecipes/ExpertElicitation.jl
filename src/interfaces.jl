@@ -101,14 +101,27 @@ end
 """
     experts_to_credal_set(dists, grid; state_labels=nothing, method=:auto,
                           absorb_tails=true)
+    experts_to_credal_set(marginals::NamedTuple, grids::NamedTuple;
+                          state_labels=nothing, method=:auto, absorb_tails=true)
+    experts_to_credal_set(experts::AbstractVector{<:NamedTuple}, grids::NamedTuple;
+                          state_labels=nothing, method=:auto, absorb_tails=true)
 
-Discretise a panel of expert distributions `dists` onto a finite state space defined by
-`grid` and return a `DecisionAnalysis.CredalSet` whose generating points are the individual
-expert probability vectors.
+Discretise a panel of expert distributions onto a finite state space and return a
+`DecisionAnalysis.CredalSet` whose generating points are the individual expert probability
+vectors.
 
-- `method = :auto`: if `state_labels` has length `length(grid) - 1`, treats `grid` as bin
-  edges (`:cdf_bins`); otherwise treats `grid` as ordered state midpoints and integrates
-  exact Voronoi bin CDF masses (`:midpoint_cdf`). Also supports `:density` (normalised PDF
+- **Univariate form (`dists`, `grid`)**: discretises each 1D expert distribution in `dists`
+  onto `grid`.
+- **Multivariate product-prior forms (`marginals::NamedTuple` or
+  `experts::AbstractVector{<:NamedTuple}` with matching `grids::NamedTuple`)**: discretises
+  each expert's 1D marginal for each factor and forms the exact independent Cartesian-product
+  joint probability vector in Julia column-major order (first factor varies fastest,
+  matching `CartesianIndices` / `reshape`). Default composite state labels join factor-state
+  tokens with `_` (e.g. `:survival1_growth1`, `:survival2_growth1`, …); `state_labels` may
+  be a flat vector of composite labels or a `NamedTuple` of per-factor label vectors.
+- `method = :auto`: if `state_labels` matches bin-edge counts (`length(grid) - 1`), uses
+  `:cdf_bins`; otherwise treats `grid` as ordered state midpoints and integrates exact
+  Voronoi bin CDF masses (`:midpoint_cdf`). Also supports `:density` (normalised PDF
   evaluations at `grid`).
 - Requires `using DecisionAnalysis` (extension `ExpertElicitationDecisionAnalysisExt`).
 """

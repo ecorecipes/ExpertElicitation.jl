@@ -50,6 +50,76 @@
                                     state_labels=[:low, :medium, :high])
     @test length(DecisionAnalysis.state_labels(cs_bins)) == 3
 
+    # Multivariate product-prior experts_to_credal_set (NamedTuple of vectors & Vector of NamedTuples)
+    g1 = fit_beta_pert(0.05, 0.25, 0.6; expert=:e1, variable=:growth)
+    g2 = fit_beta_pert(0.15, 0.45, 0.85; expert=:e2, variable=:growth)
+    g3 = Normal(0.55, 0.12)
+    f3 = fit_beta_pert(0.3, 0.65, 0.95; expert=:e3, variable=:survival)
+
+    mv_marginals = (; survival=[f1, f2, f3], growth=[g1, g2, g3])
+    mv_grids = (; survival=[0.2, 0.5, 0.8], growth=[0.25, 0.75])
+    cs_mv = experts_to_credal_set(mv_marginals, mv_grids)
+    @test cs_mv isa DecisionAnalysis.CredalSet
+    @test DecisionAnalysis.state_labels(cs_mv) ==
+          [:survival1_growth1, :survival2_growth1, :survival3_growth1,
+           :survival1_growth2, :survival2_growth2, :survival3_growth2]
+    @test length(DecisionAnalysis.extreme_points(cs_mv)) == 3
+
+    # Compare against 1D marginals: marginalising reshaped joint recovers each expert's 1D marginal!
+    cs_surv_1d = experts_to_credal_set([f1, f2, f3], mv_grids.survival)
+    cs_grow_1d = experts_to_credal_set([g1, g2, g3], mv_grids.growth)
+    for e in 1:3
+        pt_joint = DecisionAnalysis.extreme_points(cs_mv)[e]
+        @test isapprox(sum(pt_joint), 1.0; atol=1e-12)
+        @test all(>=(0.0), pt_joint)
+        M_joint = reshape(pt_joint, 3, 2)
+        @test isapprox(vec(sum(M_joint; dims=2)),
+                       DecisionAnalysis.extreme_points(cs_surv_1d)[e]; atol=1e-12)
+        @test isapprox(vec(sum(M_joint; dims=1)),
+                       DecisionAnalysis.extreme_points(cs_grow_1d)[e]; atol=1e-12)
+    end
+
+    # Vector-of-NamedTuples overload matches NamedTuple-of-vectors identically!
+    mv_experts = [(; survival=f1, growth=g1), (; survival=f2, growth=g2),
+                  (; survival=f3, growth=g3)]
+    cs_mv_vec = experts_to_credal_set(mv_experts, mv_grids)
+    @test cs_mv_vec == cs_mv
+
+    # Per-factor state_labels NamedTuple (bin-edge auto-detection) and custom flat state_labels
+    mv_bin_grids = (; survival=[0.0, 0.4, 0.7, 1.0], growth=[0.0, 0.5, 1.0])
+    cs_mv_named = experts_to_credal_set(mv_marginals, mv_bin_grids;
+                                        state_labels=(; survival=[:low, :mid, :high],
+                                                      growth=[:slow, :fast]))
+    @test DecisionAnalysis.state_labels(cs_mv_named) ==
+          [:low_slow, :mid_slow, :high_slow, :low_fast, :mid_fast, :high_fast]
+    @test length(DecisionAnalysis.extreme_points(cs_mv_named)) == 3
+    cs_mv_flat = experts_to_credal_set(mv_experts, mv_bin_grids;
+                                       state_labels=[:a, :b, :c, :d, :e, :f])
+    @test DecisionAnalysis.state_labels(cs_mv_flat) == [:a, :b, :c, :d, :e, :f]
+    @test DecisionAnalysis.extreme_points(cs_mv_flat) ==
+          DecisionAnalysis.extreme_points(cs_mv_named)
+
+    # 3-factor Cartesian product marginalisation check
+    h_dists = [Normal(0.3, 0.1), Normal(0.7, 0.1)]
+    mv3_m = (; a=[f1, f2], b=[g1, g2], c=h_dists)
+    mv3_g = (; a=[0.3, 0.7], b=[0.2, 0.8], c=[0.2, 0.5, 0.8])
+    cs_mv3 = experts_to_credal_set(mv3_m, mv3_g)
+    @test length(DecisionAnalysis.state_labels(cs_mv3)) == 2 * 2 * 3
+    @test length(DecisionAnalysis.extreme_points(cs_mv3)) == 2
+    cs_c_1d = experts_to_credal_set(h_dists, mv3_g.c)
+    for e in 1:2
+        arr = reshape(DecisionAnalysis.extreme_points(cs_mv3)[e], 2, 2, 3)
+        @test isapprox(vec(sum(arr; dims=(1, 2))),
+                       DecisionAnalysis.extreme_points(cs_c_1d)[e]; atol=1e-12)
+    end
+
+    # Multivariate validation errors
+    @test_throws ArgumentError experts_to_credal_set((; a=[f1, f2], b=[g1]),
+                                                     (; a=[0.2, 0.8], b=[0.2, 0.8]))
+    @test_throws ArgumentError experts_to_credal_set((; a=[f1, f2]),
+                                                     (; a=[0.2, 0.8], b=[0.2, 0.8]))
+    @test_throws ArgumentError experts_to_credal_set(NamedTuple[], mv_grids)
+
     # elicited_sample_belief
     sb = elicited_sample_belief(prior; n_draws=100, rng=Xoshiro(5))
     @test sb isa DecisionAnalysis.SampleBelief

@@ -52,6 +52,35 @@ function _discretise_dist(d::Distributions.UnivariateDistribution,
     return p ./ total
 end
 
+function _validate_grid(grid::AbstractVector{<:Real})
+    g = Float64[Float64(x) for x in grid]
+    length(g) >= 2 || throw(ArgumentError("grid must contain at least 2 points"))
+    for i in 2:length(g)
+        (isfinite(g[i - 1]) && isfinite(g[i]) && g[i] > g[i - 1]) ||
+            throw(ArgumentError("grid must be finite and strictly increasing, got $g"))
+    end
+    return g
+end
+
+function _compose_factor_labels(factor_labels::Vector{Vector{Symbol}})
+    K = length(factor_labels)
+    dims = Tuple(length(v) for v in factor_labels)
+    n_tot = prod(dims)
+    labels = Vector{Symbol}(undef, n_tot)
+    idx = 0
+    for ci in CartesianIndices(dims)
+        idx += 1
+        labels[idx] = Symbol(join((String(factor_labels[k][ci[k]]) for k in 1:K), "_"))
+    end
+    allunique(labels) && return labels
+    idx = 0
+    for ci in CartesianIndices(dims)
+        idx += 1
+        labels[idx] = Symbol(join((String(factor_labels[k][ci[k]]) for k in 1:K), "|"))
+    end
+    return labels
+end
+
 function _experts_to_credal_set(dists::AbstractVector,
                                 grid::AbstractVector{<:Real};
                                 state_labels::Union{Nothing,AbstractVector}=nothing,
@@ -59,12 +88,7 @@ function _experts_to_credal_set(dists::AbstractVector,
                                 absorb_tails::Bool=true)
     isempty(dists) &&
         throw(ArgumentError("dists must contain at least 1 expert distribution"))
-    g = Float64[Float64(x) for x in grid]
-    length(g) >= 2 || throw(ArgumentError("grid must contain at least 2 points"))
-    for i in 2:length(g)
-        (isfinite(g[i - 1]) && isfinite(g[i]) && g[i] > g[i - 1]) ||
-            throw(ArgumentError("grid must be finite and strictly increasing, got $g"))
-    end
+    g = _validate_grid(grid)
 
     mode = if method === :auto
         (state_labels !== nothing && length(state_labels) == length(g) - 1) ? :cdf_bins :
@@ -88,6 +112,176 @@ function _experts_to_credal_set(dists::AbstractVector,
         points[i] = _discretise_dist(_unwrap(d_raw), g, mode, absorb_tails)
     end
     return CredalSet(labels, points)
+end
+
+function _experts_to_credal_set(marginals::NamedTuple,
+                                grids::NamedTuple;
+                                state_labels::Union{Nothing,AbstractVector,NamedTuple}=nothing,
+                                method::Symbol=:auto,
+                                absorb_tails::Bool=true)
+    fkeys = keys(marginals)
+    K = length(fkeys)
+    K >= 1 || throw(ArgumentError("marginals must contain at least 1 factor"))
+    for k in fkeys
+        hasproperty(grids, k) ||
+            throw(ArgumentError("grids is missing factor :$k present in marginals"))
+    end
+    for k in keys(grids)
+        hasproperty(marginals, k) ||
+            throw(ArgumentError("grids contains unexpected factor :$k not present in marginals"))
+    end
+
+    # Validate expert marginal vectors and shared expert count E.
+    E = -1
+    marginal_vecs = Vector{AbstractVector}(undef, K)
+    gs = Vector{Vector{Float64}}(undef, K)
+    for (idx_k, k) in enumerate(fkeys)
+        mv = getproperty(marginals, k)
+        mv isa AbstractVector ||
+            throw(ArgumentError("marginals.$k must be a vector of expert distributions, got $(typeof(mv))"))
+        isempty(mv) &&
+            throw(ArgumentError("marginals.$k must contain at least 1 expert distribution"))
+        if E == -1
+            E = length(mv)
+        elseif length(mv) != E
+            throw(ArgumentError("all factors in marginals must have the same number of experts; factor :$k has $(length(mv)), expected $E"))
+        end
+        marginal_vecs[idx_k] = mv
+        gv = getproperty(grids, k)
+        gv isa AbstractVector{<:Real} ||
+            throw(ArgumentError("grids.$k must be a numeric vector, got $(typeof(gv))"))
+        gs[idx_k] = _validate_grid(gv)
+    end
+
+    # Determine per-factor discretisation modes and joint composite state labels.
+    modes = Vector{Symbol}(undef, K)
+    n_per_factor = Vector{Int}(undef, K)
+    labels = Vector{Symbol}()
+
+    if state_labels isa NamedTuple
+        for k in fkeys
+            hasproperty(state_labels, k) ||
+                throw(ArgumentError("state_labels is missing factor :$k"))
+        end
+        for k in keys(state_labels)
+            hasproperty(marginals, k) ||
+                throw(ArgumentError("state_labels contains unexpected factor :$k"))
+        end
+        factor_labels = Vector{Vector{Symbol}}(undef, K)
+        for (idx_k, k) in enumerate(fkeys)
+            sl_raw = getproperty(state_labels, k)
+            sl_raw isa AbstractVector ||
+                throw(ArgumentError("state_labels.$k must be a vector of labels"))
+            sl = Symbol[Symbol(s) for s in sl_raw]
+            allunique(sl) ||
+                throw(ArgumentError("state_labels.$k must contain distinct labels"))
+            gk = gs[idx_k]
+            mk = if method === :auto
+                length(sl) == length(gk) - 1 ? :cdf_bins : :midpoint_cdf
+            else
+                method
+            end
+            nk = mk === :cdf_bins ? length(gk) - 1 : length(gk)
+            length(sl) == nk ||
+                throw(ArgumentError("state_labels.$k length ($(length(sl))) does not match $nk discretised states for method=:$mk"))
+            modes[idx_k] = mk
+            n_per_factor[idx_k] = nk
+            factor_labels[idx_k] = sl
+        end
+        labels = _compose_factor_labels(factor_labels)
+    elseif state_labels isa AbstractVector
+        if method === :auto
+            n_bins = prod(length(g) - 1 for g in gs)
+            n_mids = prod(length(g) for g in gs)
+            chosen_mode = if length(state_labels) == n_bins
+                :cdf_bins
+            elseif length(state_labels) == n_mids
+                :midpoint_cdf
+            else
+                throw(ArgumentError("state_labels length ($(length(state_labels))) matches neither bin-edge product count ($n_bins) nor midpoint product count ($n_mids)"))
+            end
+            for idx_k in 1:K
+                modes[idx_k] = chosen_mode
+                n_per_factor[idx_k] = chosen_mode === :cdf_bins ? length(gs[idx_k]) - 1 :
+                                      length(gs[idx_k])
+            end
+        else
+            for idx_k in 1:K
+                modes[idx_k] = method
+                n_per_factor[idx_k] = method === :cdf_bins ? length(gs[idx_k]) - 1 :
+                                      length(gs[idx_k])
+            end
+            n_tot = prod(n_per_factor)
+            length(state_labels) == n_tot ||
+                throw(ArgumentError("state_labels length ($(length(state_labels))) does not match $n_tot discretised joint states for method=:$method"))
+        end
+        labels = Symbol[Symbol(s) for s in state_labels]
+    else
+        # state_labels === nothing
+        factor_labels = Vector{Vector{Symbol}}(undef, K)
+        for (idx_k, k) in enumerate(fkeys)
+            mk = method === :auto ? :midpoint_cdf : method
+            nk = mk === :cdf_bins ? length(gs[idx_k]) - 1 : length(gs[idx_k])
+            modes[idx_k] = mk
+            n_per_factor[idx_k] = nk
+            factor_labels[idx_k] = Symbol[Symbol(k, i) for i in 1:nk]
+        end
+        labels = _compose_factor_labels(factor_labels)
+    end
+
+    dims = Tuple(n_per_factor)
+    n_joint = prod(dims)
+    n_joint >= 2 || throw(ArgumentError("credal state space must have at least 2 states"))
+
+    # Discretise each factor for each expert and form exact Cartesian-product probabilities
+    # in Julia column-major order (first factor varies fastest).
+    disc = Matrix{Vector{Float64}}(undef, E, K)
+    for idx_k in 1:K
+        mv = marginal_vecs[idx_k]
+        gk = gs[idx_k]
+        mk = modes[idx_k]
+        for e in 1:E
+            disc[e, idx_k] = _discretise_dist(_unwrap(mv[e]), gk, mk, absorb_tails)
+        end
+    end
+
+    points = Vector{Vector{Float64}}(undef, E)
+    for e in 1:E
+        joint = Vector{Float64}(undef, n_joint)
+        lin = 0
+        for ci in CartesianIndices(dims)
+            lin += 1
+            val = 1.0
+            for idx_k in 1:K
+                val *= disc[e, idx_k][ci[idx_k]]
+            end
+            joint[lin] = val
+        end
+        tot = sum(joint)
+        tot > 0.0 ||
+            throw(ArgumentError("joint product probability mass is zero for expert $e"))
+        points[e] = joint ./ tot
+    end
+    return CredalSet(labels, points)
+end
+
+function _experts_to_credal_set(experts::AbstractVector{<:NamedTuple},
+                                grids::NamedTuple;
+                                state_labels::Union{Nothing,AbstractVector,NamedTuple}=nothing,
+                                method::Symbol=:auto,
+                                absorb_tails::Bool=true)
+    isempty(experts) &&
+        throw(ArgumentError("experts must contain at least 1 expert NamedTuple"))
+    fkeys = keys(experts[1])
+    isempty(fkeys) &&
+        throw(ArgumentError("expert NamedTuples must contain at least 1 factor"))
+    for (e_idx, ent) in enumerate(experts)
+        (length(ent) == length(fkeys) && all(k -> hasproperty(ent, k), fkeys)) ||
+            throw(ArgumentError("expert $e_idx has keys $(keys(ent)), expected $fkeys"))
+    end
+    cols = Tuple(Any[getproperty(ent, k) for ent in experts] for k in fkeys)
+    marginals = NamedTuple{fkeys}(cols)
+    return _experts_to_credal_set(marginals, grids; state_labels, method, absorb_tails)
 end
 
 function _elicited_sample_belief(src;
