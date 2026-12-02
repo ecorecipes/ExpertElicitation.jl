@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>SHELF elicitation, external Bayesianity of opinion pooling, and catchment ecological health Bayesian network CPTs · ExpertElicitation.jl</title><meta name="title" content="SHELF elicitation, external Bayesianity of opinion pooling, and catchment ecological health Bayesian network CPTs · ExpertElicitation.jl"/><meta property="og:title" content="SHELF elicitation, external Bayesianity of opinion pooling, and catchment ecological health Bayesian network CPTs · ExpertElicitation.jl"/><meta property="twitter:title" content="SHELF elicitation, external Bayesianity of opinion pooling, and catchment ecological health Bayesian network CPTs · ExpertElicitation.jl"/><meta name="description" content="Documentation for ExpertElicitation.jl."/><meta property="og:description" content="Documentation for ExpertElicitation.jl."/><meta property="twitter:description" content="Documentation for ExpertElicitation.jl."/><meta property="og:url" content="https://ecorecipes.github.io/ExpertElicitation.jl/tutorials/02_ecology_shelf_pooling_and_cpt_elicitation/"/><meta property="twitter:url" content="https://ecorecipes.github.io/ExpertElicitation.jl/tutorials/02_ecology_shelf_pooling_and_cpt_elicitation/"/><link rel="canonical" href="https://ecorecipes.github.io/ExpertElicitation.jl/tutorials/02_ecology_shelf_pooling_and_cpt_elicitation/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">ExpertElicitation.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Case Studies &amp; Tutorials</span><ul><li><a class="tocitem" href="../01_ecology_cooke_classical_and_idea_elicitation/">Cooke’s Classical Model (1991) and the IDEA four-step protocol (Hemming et al. 2018) in conservation ecology</a></li><li class="is-active"><a class="tocitem" href>SHELF elicitation, external Bayesianity of opinion pooling, and catchment ecological health Bayesian network CPTs</a><ul class="internal"><li><a class="tocitem" href="#About-this-case-study"><span>About this case study</span></a></li><li><a class="tocitem" href="#Part-1:-SHELF-quantile,-roulette,-and-Modified-Beta-PERT-fitting"><span>Part 1: SHELF quantile, roulette, and Modified Beta-PERT fitting</span></a></li><li><a class="tocitem" href="#Part-2:-Opinion-pooling,-Law-of-Total-Variance,-and-inter-expert-disagreement"><span>Part 2: Opinion pooling, Law of Total Variance, and inter-expert disagreement</span></a></li><li><a class="tocitem" href="#Part-3:-Exact-external-Bayesianity-—-LogarithmicPool-vs.-LinearPool"><span>Part 3: Exact external Bayesianity — LogarithmicPool vs. LinearPool</span></a></li><li><a class="tocitem" href="#Part-4:-Structured-CPT-elicitation-and-binding-into-BayesianNetworks.jl"><span>Part 4: Structured CPT elicitation and binding into <code>BayesianNetworks.jl</code></span></a></li></ul></li><li><a class="tocitem" href="../03_ecology_ahp_swing_and_credal_decisions/">AHP, Swing, and SMARTER conservation weights with credal decision analysis and coarsening certificates</a></li><li><a class="tocitem" href="../04_ecology_idea_workshop_and_mc2d_qmra/">From an IDEA expert workshop to two-dimensional Monte Carlo QMRA and epistemic EVPPI</a></li></ul></li><li><span class="tocitem">API Reference</span><ul><li><a class="tocitem" href="../../api/distributions/">Elicitation distributions (PERT, Metalog, bounded &amp; empirical)</a></li><li><a class="tocitem" href="../../api/fitting_cooke/">Distribution fitting, IDEA and Cooke&#39;s Classical Model</a></li><li><a class="tocitem" href="../../api/workshop/">IDEA / SHELF workshops, feedback, calibration &amp; I/O</a></li><li><a class="tocitem" href="../../api/mc2d/">Two-dimensional Monte Carlo (mc2d)</a></li><li><a class="tocitem" href="../../api/pooling_cpt/">Opinion pooling, divergences and structured CPTs</a></li><li><a class="tocitem" href="../../api/mcda_weights/">MCDA weights and protocol provenance</a></li><li><a class="tocitem" href="../../api/extensions/">Ecosystem interfaces, extensions and exceptions</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Case Studies &amp; Tutorials</a></li><li class="is-active"><a href>SHELF elicitation, external Bayesianity of opinion pooling, and catchment ecological health Bayesian network CPTs</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>SHELF elicitation, external Bayesianity of opinion pooling, and catchment ecological health Bayesian network CPTs</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/ExpertElicitation.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ecorecipes/ExpertElicitation.jl/blob/main/docs/src/tutorials/02_ecology_shelf_pooling_and_cpt_elicitation.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="SHELF-elicitation,-external-Bayesianity-of-opinion-pooling,-and-catchment-ecological-health-Bayesian-network-CPTs"><a class="docs-heading-anchor" href="#SHELF-elicitation,-external-Bayesianity-of-opinion-pooling,-and-catchment-ecological-health-Bayesian-network-CPTs">SHELF elicitation, external Bayesianity of opinion pooling, and catchment ecological health Bayesian network CPTs</a><a id="SHELF-elicitation,-external-Bayesianity-of-opinion-pooling,-and-catchment-ecological-health-Bayesian-network-CPTs-1"></a><a class="docs-heading-anchor-permalink" href="#SHELF-elicitation,-external-Bayesianity-of-opinion-pooling,-and-catchment-ecological-health-Bayesian-network-CPTs" title="Permalink"></a></h1><p>Simon Frost</p><ul><li><a href="#about-this-case-study">About this case study</a></li><li><a href="#part-1-shelf-quantile-roulette-and-modified-beta-pert-fitting">Part 1: SHELF quantile, roulette, and Modified Beta-PERT fitting</a></li><li><a href="#part-2-opinion-pooling-law-of-total-variance-and-inter-expert-disagreement">Part 2: Opinion pooling, Law of Total Variance, and inter-expert disagreement</a></li><li><a href="#part-3-exact-external-bayesianity--logarithmicpool-vs-linearpool">Part 3: Exact external Bayesianity — LogarithmicPool vs. LinearPool</a></li><li><a href="#part-4-structured-cpt-elicitation-and-binding-into-bayesiannetworksjl">Part 4: Structured CPT elicitation and binding into <code>BayesianNetworks.jl</code></a></li></ul><h2 id="About-this-case-study"><a class="docs-heading-anchor" href="#About-this-case-study">About this case study</a><a id="About-this-case-study-1"></a><a class="docs-heading-anchor-permalink" href="#About-this-case-study" title="Permalink"></a></h2><p>Probabilistic ecological models — especially Bayesian belief networks (BNs) for catchment and freshwater ecosystem management — require two distinct forms of expert judgement:</p><ol><li><strong>Continuous parameter priors</strong> elicited via the <strong>SHELF</strong>  (Sheffield Elicitation Framework; <strong>Oakley &amp; O’Hagan 2019</strong>)  quantile and chips-and-bins roulette protocols, fitted by  least-squares CDF matching and combined across experts via linear,  logarithmic, or quantile-median pooling.</li><li><strong>Structured conditional probability tables (CPTs)</strong> whose raw size  grows exponentially in the number of parents, made tractable via  <strong>Cain (2001)</strong> anchor-and-interpolation, <strong>Henrion (1989)</strong> leaky  Noisy-OR, <strong>Díez (1993)</strong> Noisy-MAX, and <strong>Fenton, Neil &amp; Caballero  (2007)</strong> truncated-normal ranked nodes.</li></ol><p>This case study demonstrates both workflows end to end in <code>ExpertElicitation.jl</code> for a temperate catchment ecological health assessment:</p><ul><li>Fitting individual experts’ quantile and roulette judgements across candidate parametric families (<code>:auto</code>), plus Modified Beta-PERT priors.</li><li>Decomposing linear-pool uncertainty via the exact Law of Total Variance and quantifying pairwise inter-expert divergence (<code>TV</code>, <code>JS</code>, <code>Wasserstein-1</code>).</li><li>Demonstrating <strong>exact external Bayesianity</strong> of <code>LogarithmicPool</code> versus strict non-external-Bayesianity of <code>LinearPool</code> under field monitoring data.</li><li>Building all four structured CPT families and binding them directly into <code>BayesianNetworks.jl</code> for exact posterior and <code>do</code>-intervention inference.</li></ul><h2 id="Part-1:-SHELF-quantile,-roulette,-and-Modified-Beta-PERT-fitting"><a class="docs-heading-anchor" href="#Part-1:-SHELF-quantile,-roulette,-and-Modified-Beta-PERT-fitting">Part 1: SHELF quantile, roulette, and Modified Beta-PERT fitting</a><a id="Part-1:-SHELF-quantile,-roulette,-and-Modified-Beta-PERT-fitting-1"></a><a class="docs-heading-anchor-permalink" href="#Part-1:-SHELF-quantile,-roulette,-and-Modified-Beta-PERT-fitting" title="Permalink"></a></h2><p>Four freshwater ecologists (<code>hydro_1</code>, <code>eco_2</code>, <code>chem_3</code>, <code>field_4</code>) assess the probability <span>$p \in [0, 1]$</span> that a restored riparian buffer reduces agricultural nitrate loading by at least 40% during wet winters:</p><ul><li><code>hydro_1</code> and <code>eco_2</code> provide five quantiles (<code>[0.05, 0.25, 0.50, 0.75, 0.95]</code>).</li><li><code>chem_3</code> uses the <strong>SHELF roulette</strong> method, placing 20 chips across ten 0.1-wide bins on <span>$[0, 1]$</span>.</li><li><code>field_4</code> provides a <strong>Modified Beta-PERT</strong> assessment <code>(min=0.20, mode=0.58, max=0.90)</code> with shape concentration <span>$\lambda = 4$</span>.</li></ul><pre><code class="language-julia hljs">using ExpertElicitation
+using BayesianNetworks
+using Distributions
+using LinearAlgebra
+using Plots
+using Random
+using Statistics
+using Tables
+include(joinpath(&quot;..&quot;, &quot;_common.jl&quot;))
+
+q_hydro = QuantileJudgement([0.05, 0.25, 0.50, 0.75, 0.95],
+                            [0.24, 0.36, 0.46, 0.57, 0.73];
+                            expert=:hydro_1, lower=0.0, upper=1.0,
+                            variable=:nitrate_reduction_prob)
+q_eco = QuantileJudgement([0.05, 0.25, 0.50, 0.75, 0.95],
+                          [0.36, 0.50, 0.61, 0.72, 0.85];
+                          expert=:eco_2, lower=0.0, upper=1.0,
+                          variable=:nitrate_reduction_prob)
+r_chem = RouletteJudgement(collect(0.0:0.1:1.0),
+                           [0, 0, 1, 3, 5, 6, 3, 2, 0, 0];
+                           expert=:chem_3, lower=0.0, upper=1.0,
+                           variable=:nitrate_reduction_prob)
+
+fit_hydro = fit_elicited_distribution(q_hydro; family=:auto)
+fit_eco   = fit_elicited_distribution(q_eco; family=:auto)
+fit_chem  = fit_elicited_distribution(r_chem; family=:beta)
+fit_field = fit_beta_pert(0.20, 0.58, 0.90; lambda=4.0,
+                          expert=:field_4, variable=:nitrate_reduction_prob)
+
+# Compare SSQ across all candidate families for hydro_1
+ssq_rows = [[fam, fit_hydro.all_ssq[fam]] for fam in sort(collect(keys(fit_hydro.all_ssq)))]
+md_table([&quot;Candidate family (hydro_1)&quot;, &quot;CDF SSQ&quot;], ssq_rows; digits=6)</code></pre><table><tr><th style="text-align: left">Candidate family (hydro_1)</th><th style="text-align: right">CDF SSQ</th></tr><tr><td style="text-align: left"><code>beta</code></td><td style="text-align: right">0.000369</td></tr><tr><td style="text-align: left"><code>gamma</code></td><td style="text-align: right">0.00038</td></tr><tr><td style="text-align: left"><code>lognormal</code></td><td style="text-align: right">0.001519</td></tr><tr><td style="text-align: left"><code>normal</code></td><td style="text-align: right">0.000681</td></tr><tr><td style="text-align: left"><code>pert</code></td><td style="text-align: right">0.014436</td></tr><tr><td style="text-align: left"><code>t</code></td><td style="text-align: right">0.002234</td></tr><tr><td style="text-align: left"><code>triangular</code></td><td style="text-align: right">0.021397</td></tr></table><pre><code class="language-julia hljs"># Refit all four experts on [0, 1] with Beta (including Beta-PERT for field_4) so every
+# expert has exact unit-interval support for pooling and Bayesian updating
+fits_beta = [
+    fit_elicited_distribution(q_hydro; family=:beta),
+    fit_elicited_distribution(q_eco; family=:beta),
+    fit_chem,
+    fit_field,
+]
+
+exp_rows = [
+    [f.expert, f.family, mean(f.distribution), std(f.distribution),
+     quantile(f.distribution, 0.05), quantile(f.distribution, 0.95), f.ssq]
+    for f in fits_beta
+]
+md_table([&quot;Expert&quot;, &quot;Family&quot;, &quot;Mean&quot;, &quot;SD&quot;, &quot;5%&quot;, &quot;95%&quot;, &quot;SSQ&quot;], exp_rows; digits=4)</code></pre><table><tr><th style="text-align: left">Expert</th><th style="text-align: right">Family</th><th style="text-align: right">Mean</th><th style="text-align: right">SD</th><th style="text-align: right">5%</th><th style="text-align: right">95%</th><th style="text-align: right">SSQ</th></tr><tr><td style="text-align: left"><code>hydro_1</code></td><td style="text-align: right"><code>beta</code></td><td style="text-align: right">0.4655</td><td style="text-align: right">0.1467</td><td style="text-align: right">0.2275</td><td style="text-align: right">0.7113</td><td style="text-align: right">0.0004</td></tr><tr><td style="text-align: left"><code>eco_2</code></td><td style="text-align: right"><code>beta</code></td><td style="text-align: right">0.6055</td><td style="text-align: right">0.1517</td><td style="text-align: right">0.3424</td><td style="text-align: right">0.8417</td><td style="text-align: right">0.0003</td></tr><tr><td style="text-align: left"><code>chem_3</code></td><td style="text-align: right"><code>beta</code></td><td style="text-align: right">0.5144</td><td style="text-align: right">0.1307</td><td style="text-align: right">0.2976</td><td style="text-align: right">0.7288</td><td style="text-align: right">0.0007</td></tr><tr><td style="text-align: left"><code>field_4</code></td><td style="text-align: right"><code>pert</code></td><td style="text-align: right">0.57</td><td style="text-align: right">0.1321</td><td style="text-align: right">0.3488</td><td style="text-align: right">0.7831</td><td style="text-align: right">0</td></tr></table><h2 id="Part-2:-Opinion-pooling,-Law-of-Total-Variance,-and-inter-expert-disagreement"><a class="docs-heading-anchor" href="#Part-2:-Opinion-pooling,-Law-of-Total-Variance,-and-inter-expert-disagreement">Part 2: Opinion pooling, Law of Total Variance, and inter-expert disagreement</a><a id="Part-2:-Opinion-pooling,-Law-of-Total-Variance,-and-inter-expert-disagreement-1"></a><a class="docs-heading-anchor-permalink" href="#Part-2:-Opinion-pooling,-Law-of-Total-Variance,-and-inter-expert-disagreement" title="Permalink"></a></h2><p>We combine the four experts with equal weights using <code>LinearPool</code>, <code>LogarithmicPool</code>, and <code>MedianPool</code>, and compute the exact Law of Total Variance decomposition plus pairwise divergences:</p><pre><code class="language-julia hljs">w_eq = fill(0.25, 4)
+p_lin = pool_experts(fits_beta, w_eq; method=:linear)
+p_log = pool_experts(fits_beta, w_eq; method=:logarithmic)
+p_med = pool_experts(fits_beta, w_eq; method=:median)
+
+vd = variance_decomposition(p_lin)
+pool_rows = [
+    [:LinearPool, mean(p_lin), std(p_lin), quantile(p_lin, 0.05), quantile(p_lin, 0.50), quantile(p_lin, 0.95)],
+    [:LogarithmicPool, mean(p_log), std(p_log), quantile(p_log, 0.05), quantile(p_log, 0.50), quantile(p_log, 0.95)],
+    [:MedianPool, mean(p_med), std(p_med), quantile(p_med, 0.05), quantile(p_med, 0.50), quantile(p_med, 0.95)],
+]
+md_table([&quot;Pool&quot;, &quot;Mean&quot;, &quot;SD&quot;, &quot;5%&quot;, &quot;50%&quot;, &quot;95%&quot;], pool_rows; digits=4)</code></pre><table><tr><th style="text-align: left">Pool</th><th style="text-align: right">Mean</th><th style="text-align: right">SD</th><th style="text-align: right">5%</th><th style="text-align: right">50%</th><th style="text-align: right">95%</th></tr><tr><td style="text-align: left"><code>LinearPool</code></td><td style="text-align: right">0.5389</td><td style="text-align: right">0.1504</td><td style="text-align: right">0.2897</td><td style="text-align: right">0.5398</td><td style="text-align: right">0.7846</td></tr><tr><td style="text-align: left"><code>LogarithmicPool</code></td><td style="text-align: right">0.5397</td><td style="text-align: right">0.1363</td><td style="text-align: right">0.3141</td><td style="text-align: right">0.5398</td><td style="text-align: right">0.7648</td></tr><tr><td style="text-align: left"><code>MedianPool</code></td><td style="text-align: right">0.5415</td><td style="text-align: right">0.1329</td><td style="text-align: right">0.32</td><td style="text-align: right">0.5438</td><td style="text-align: right">0.7559</td></tr></table><pre><code class="language-julia hljs">println(&quot;LinearPool Law of Total Variance:&quot;)
+println(&quot;  Within-expert variance  = &quot;, round(vd.within; digits=5))
+println(&quot;  Between-expert variance = &quot;, round(vd.between; digits=5))
+println(&quot;  Total variance          = &quot;, round(vd.total; digits=5),
+        &quot; (between fraction = &quot;, round(100 * vd.disagreement_fraction; digits=1), &quot;%)&quot;)
+
+dm_tv = expert_disagreement_matrix(fits_beta; metric=:tv)
+dm_js = expert_disagreement_matrix(fits_beta; metric=:js)
+dm_w1 = expert_disagreement_matrix(fits_beta; metric=:wasserstein)
+
+dis_rows = [
+    [:TotalVariation, dm_tv.mean_off_diagonal, dm_tv.max_off_diagonal],
+    [:JensenShannon, dm_js.mean_off_diagonal, dm_js.max_off_diagonal],
+    [:Wasserstein1, dm_w1.mean_off_diagonal, dm_w1.max_off_diagonal],
+]
+md_table([&quot;Disagreement metric&quot;, &quot;Mean pairwise&quot;, &quot;Max pairwise&quot;], dis_rows; digits=4)</code></pre><pre><code class="nohighlight hljs">LinearPool Law of Total Variance:
+  Within-expert variance  = 0.01977
+  Between-expert variance = 0.00285
+  Total variance          = 0.02261 (between fraction = 12.6%)</code></pre><table><tr><th style="text-align: left">Disagreement metric</th><th style="text-align: right">Mean pairwise</th><th style="text-align: right">Max pairwise</th></tr><tr><td style="text-align: left"><code>TotalVariation</code></td><td style="text-align: right">0.2231</td><td style="text-align: right">0.358</td></tr><tr><td style="text-align: left"><code>JensenShannon</code></td><td style="text-align: right">0.0487</td><td style="text-align: right">0.0992</td></tr><tr><td style="text-align: left"><code>Wasserstein1</code></td><td style="text-align: right">0.0797</td><td style="text-align: right">0.14</td></tr></table><pre><code class="language-julia hljs">xs = collect(0.01:0.005:0.99)
+plt_pool = plot(; xlabel=&quot;Nitrate reduction success probability p&quot;, ylabel=&quot;Density&quot;,
+                title=&quot;Individual SHELF fits vs. Linear, Logarithmic, and Median pools&quot;)
+for f in fits_beta
+    plot!(plt_pool, xs, [pdf(f.distribution, x) for x in xs];
+          linestyle=:dot, linewidth=1.6, label=String(f.expert))
+end
+plot!(plt_pool, xs, [pdf(p_lin, x) for x in xs]; color=:black, linewidth=2.6, label=&quot;LinearPool&quot;)
+plot!(plt_pool, xs, [pdf(p_log, x) for x in xs]; color=:crimson, linewidth=2.6, label=&quot;LogarithmicPool&quot;)
+plot!(plt_pool, xs, [pdf(p_med, x) for x in xs]; color=:teal, linewidth=2.2,
+      linestyle=:dash, label=&quot;MedianPool&quot;)
+png_figure(plt_pool)</code></pre><p><img src="../02_ecology_shelf_pooling_and_cpt_elicitation_files/figure-commonmark/cell-6-output-1.png" alt/></p><p><code>LinearPool</code> retains the full spread of expert disagreement (between-expert variance accounts for 12.6% of total variance), whereas <code>LogarithmicPool</code> reinforces the region of shared support where all four experts agree, yielding a sharper unimodal density.</p><h2 id="Part-3:-Exact-external-Bayesianity-—-LogarithmicPool-vs.-LinearPool"><a class="docs-heading-anchor" href="#Part-3:-Exact-external-Bayesianity-—-LogarithmicPool-vs.-LinearPool">Part 3: Exact external Bayesianity — LogarithmicPool vs. LinearPool</a><a id="Part-3:-Exact-external-Bayesianity-—-LogarithmicPool-vs.-LinearPool-1"></a><a class="docs-heading-anchor-permalink" href="#Part-3:-Exact-external-Bayesianity-—-LogarithmicPool-vs.-LinearPool" title="Permalink"></a></h2><p>Suppose a one-winter pilot study monitors <span>$n = 12$</span> riparian sub-catchments and observes <span>$y = 10$</span> achieving the <span>$\ge 40\%$</span> nitrate reduction target (Binomial log-likelihood <span>$\ell(p) = 10 \ln p + 2 \ln(1 - p)$</span>).</p><p>A pooling rule is <strong>externally Bayesian</strong> (Genest 1984) if pooling the experts first and updating the pool with data gives the <strong>exact same posterior</strong> as updating each expert individually and then pooling their posteriors:</p><p class="math-container">\[\mathrm{Upd}_L\bigl(\mathrm{Pool}(f_1, \dots, f_E)\bigr) \stackrel{?}{=} \mathrm{Pool}\bigl(\mathrm{Upd}_L(f_1), \dots, \mathrm{Upd}_L(f_E)\bigr).\]</p><p>Let us test both <code>LogarithmicPool</code> and <code>LinearPool</code> live:</p><pre><code class="language-julia hljs">ll_pilot = p -&gt; 10.0 * log(p) + 2.0 * log(1.0 - p)
+
+# LogarithmicPool: Pool -&gt; Update vs Update -&gt; Pool
+log_pool_then_upd = bayesian_update(p_log, ll_pilot)
+upd_indiv = [bayesian_update(f, ll_pilot) for f in fits_beta]
+log_upd_then_pool = pool_experts(upd_indiv, w_eq; method=:logarithmic)
+
+# LinearPool: Pool -&gt; Update vs Update -&gt; Pool
+lin_pool_then_upd = bayesian_update(p_lin, ll_pilot)
+lin_upd_then_pool = pool_experts(upd_indiv, w_eq; method=:linear)
+
+tv_log = distribution_divergence(log_pool_then_upd, log_upd_then_pool; metric=:tv)
+tv_lin = distribution_divergence(lin_pool_then_upd, lin_upd_then_pool; metric=:tv)
+
+eb_rows = [
+    [:LogarithmicPool, mean(log_pool_then_upd), mean(log_upd_then_pool),
+     abs(mean(log_pool_then_upd) - mean(log_upd_then_pool)), tv_log],
+    [:LinearPool, mean(lin_pool_then_upd), mean(lin_upd_then_pool),
+     abs(mean(lin_pool_then_upd) - mean(lin_upd_then_pool)), tv_lin],
+]
+md_table([&quot;Pooling rule&quot;, &quot;Mean (Pool-&gt;Update)&quot;, &quot;Mean (Update-&gt;Pool)&quot;, &quot;Abs Delta mean&quot;, &quot;TV discrepancy&quot;],
+         eb_rows; digits=6)</code></pre><table><tr><th style="text-align: left">Pooling rule</th><th style="text-align: right">Mean (Pool-\&gt;Update)</th><th style="text-align: right">Mean (Update-\&gt;Pool)</th><th style="text-align: right">Abs Delta mean</th><th style="text-align: right">TV discrepancy</th></tr><tr><td style="text-align: left"><code>LogarithmicPool</code></td><td style="text-align: right">0.687429</td><td style="text-align: right">0.687429</td><td style="text-align: right">0</td><td style="text-align: right">0</td></tr><tr><td style="text-align: left"><code>LinearPool</code></td><td style="text-align: right">0.7008</td><td style="text-align: right">0.689295</td><td style="text-align: right">0.011506</td><td style="text-align: right">0.048471</td></tr></table><pre><code class="language-julia hljs">plt_eb = plot(; xlabel=&quot;Nitrate reduction success probability p&quot;, ylabel=&quot;Posterior density&quot;,
+              title=&quot;External Bayesianity after pilot data (10/12 successes)&quot;)
+plot!(plt_eb, xs, [pdf(log_pool_then_upd, x) for x in xs]; color=:crimson, linewidth=3.0,
+      label=&quot;LogPool -&gt; Update&quot;)
+plot!(plt_eb, xs, [pdf(log_upd_then_pool, x) for x in xs]; color=:gold, linewidth=2.0,
+      linestyle=:dash, label=&quot;Update -&gt; LogPool (coincides!)&quot;)
+plot!(plt_eb, xs, [pdf(lin_pool_then_upd, x) for x in xs]; color=:navy, linewidth=2.5,
+      label=&quot;LinearPool -&gt; Update&quot;)
+plot!(plt_eb, xs, [pdf(lin_upd_then_pool, x) for x in xs]; color=:steelblue, linewidth=2.5,
+      linestyle=:dashdot, label=&quot;Update -&gt; LinearPool (diverges!)&quot;)
+png_figure(plt_eb)</code></pre><p><img src="../02_ecology_shelf_pooling_and_cpt_elicitation_files/figure-commonmark/cell-8-output-1.png" alt/></p><p>The two <code>LogarithmicPool</code> posteriors overlap to machine quadrature precision (<code>TV &lt; 1e-7</code>), confirming exact external Bayesianity. By contrast, <code>LinearPool -&gt; Update</code> shifts weight automatically toward the more optimistic experts (<code>eco_2</code>, <code>field_4</code>) whose priors gave higher marginal likelihood to the 10/12 pilot outcome, diverging visibly from <code>Update -&gt; LinearPool</code>.</p><h2 id="Part-4:-Structured-CPT-elicitation-and-binding-into-BayesianNetworks.jl"><a class="docs-heading-anchor" href="#Part-4:-Structured-CPT-elicitation-and-binding-into-BayesianNetworks.jl">Part 4: Structured CPT elicitation and binding into <code>BayesianNetworks.jl</code></a><a id="Part-4:-Structured-CPT-elicitation-and-binding-into-BayesianNetworks.jl-1"></a><a class="docs-heading-anchor-permalink" href="#Part-4:-Structured-CPT-elicitation-and-binding-into-BayesianNetworks.jl" title="Permalink"></a></h2><p>We now assemble a 10-node <strong>Catchment Ecological Health Bayesian Network</strong> using all four structured CPT elicitation methods:</p><ol><li><strong><code>cain_cpt</code></strong> (<code>StreamHealth | Flow, Riparian, Runoff</code>): reduces  <span>$3 \times 2 \times 2 = 12$</span> full probability rows to 6 anchor  questions (50% reduction).</li><li><strong><code>noisy_or_cpt</code></strong> (<code>AlgalBloom | Runoff, SummerWarmth</code>, leak  <span>$= 0.04$</span>): causal independence of eutrophication triggers.</li><li><strong><code>noisy_max_cpt</code></strong> (<code>MacroStress | Sediment, Pesticide</code>, 3 graded  severity levels <code>:low</code>, <code>:medium</code>, <code>:high</code> + background leak):  ordinal causal independence.</li><li><strong><code>ranked_node_cpt</code></strong>  (<code>CatchmentCondition | StreamHealth, MacroStress</code>): Fenton, Neil &amp;  Caballero (2007) truncated-normal ranked node on <span>$[0, 1]$</span>, comparing  <code>:wmean</code> and <code>:wmin</code> (limiting-factor ecology).</li></ol><pre><code class="language-julia hljs"># 1. Cain (2001) CPT for StreamHealth
+ec_health = cain_cpt([:Flow =&gt; [:high, :medium, :low],
+                      :Riparian =&gt; [:intact, :degraded],
+                      :Runoff =&gt; [:low, :high]],
+                     [:good, :moderate, :poor],
+                     [0.86, 0.11, 0.03],
+                     [0.06, 0.24, 0.70],
+                     [[[0.64, 0.26, 0.10], [0.40, 0.36, 0.24]],
+                      [0.52, 0.30, 0.18],
+                      [0.58, 0.28, 0.14]];
+                     child_name=:StreamHealth)
+
+# 2. Henrion (1989) leaky Noisy-OR for AlgalBloom
+ec_bloom = noisy_or_cpt([0.25, 0.45]; leak=0.04,
+                        parent_names=[:Runoff, :SummerWarmth],
+                        parent_states=[[:low, :high], [:cool, :warm]],
+                        child_name=:AlgalBloom,
+                        child_states=[:absent, :present])
+
+# 3. Diez (1993) 3-state Noisy-MAX for MacroStress
+m_sed = [1.0 0.0 0.0; 0.35 0.50 0.15; 0.10 0.30 0.60]
+m_pes = [1.0 0.0 0.0; 0.45 0.40 0.15; 0.15 0.35 0.50]
+ec_stress = noisy_max_cpt([m_sed, m_pes]; leak_dist=[0.88, 0.10, 0.02],
+                          parent_names=[:Sediment, :Pesticide],
+                          parent_states=[[:low, :medium, :high], [:low, :medium, :high]],
+                          child_name=:MacroStress,
+                          child_states=[:low, :medium, :high])
+
+# 4. Fenton et al. (2007) Ranked Node for CatchmentCondition (ordered worst-&gt;best)
+# Reverse StreamHealth &amp; MacroStress states conceptually by using ordered quality labels
+ec_cond_mean = ranked_node_cpt([2.0, 1.5], [3, 3], 3;
+                               function_type=:wmean, variance=0.04,
+                               parent_names=[:StreamHealth, :MacroStress],
+                               parent_states=[[:good, :moderate, :poor],
+                                              [:low, :medium, :high]],
+                               child_name=:CatchmentCondition,
+                               child_states=[:high, :moderate, :low])
+
+ec_cond_wmin = ranked_node_cpt([2.0, 1.5], [3, 3], 3;
+                               function_type=:wmin, variance=0.04,
+                               parent_names=[:StreamHealth, :MacroStress],
+                               parent_states=[[:good, :moderate, :poor],
+                                              [:low, :medium, :high]],
+                               child_name=:CatchmentCondition,
+                               child_states=[:high, :moderate, :low])
+
+# Construct BayesianNetworks.BayesModel and bind all elicited CPTs directly!
+bn = bayesnet(:Flow =&gt; [:high, :medium, :low],
+              :Riparian =&gt; [:intact, :degraded],
+              :Runoff =&gt; [:low, :high],
+              :SummerWarmth =&gt; [:cool, :warm],
+              :Sediment =&gt; [:low, :medium, :high],
+              :Pesticide =&gt; [:low, :medium, :high],
+              :StreamHealth =&gt; [:good, :moderate, :poor],
+              :AlgalBloom =&gt; [:absent, :present],
+              :MacroStress =&gt; [:low, :medium, :high],
+              :CatchmentCondition =&gt; [:high, :moderate, :low];
+              mechanisms=[:StreamHealth =&gt; [:Flow, :Riparian, :Runoff],
+                          :AlgalBloom =&gt; [:Runoff, :SummerWarmth],
+                          :MacroStress =&gt; [:Sediment, :Pesticide],
+                          :CatchmentCondition =&gt; [:StreamHealth, :MacroStress]])
+
+m_base = BayesModel(bn)
+# Check exact structural compatibility before binding
+for ec in (ec_health, ec_bloom, ec_stress, ec_cond_mean)
+    chk = check_bn_cpt_compatibility(m_base, ec)
+    println(&quot;Compatibility for :&quot;, ec.child_name, &quot; -&gt; &quot;, chk.compatible)
+end
+
+m_base = bind_cpt(m_base, [:Flow =&gt; [0.35, 0.40, 0.25],
+                           :Riparian =&gt; [0.40, 0.60],
+                           :Runoff =&gt; [0.45, 0.55],
+                           :SummerWarmth =&gt; [0.55, 0.45],
+                           :Sediment =&gt; [0.35, 0.40, 0.25],
+                           :Pesticide =&gt; [0.50, 0.35, 0.15]])
+m_base = bind_elicited_cpt(m_base, ec_health)
+m_base = bind_elicited_cpt(m_base, ec_bloom)
+m_base = bind_elicited_cpt(m_base, ec_stress)
+m_base = bind_elicited_cpt(m_base, ec_cond_mean)
+
+# Compare baseline vs. management intervention do(Riparian = :intact, Runoff = :low)
+m_restore = do_intervention(do_intervention(m_base, :Riparian =&gt; :intact), :Runoff =&gt; :low)
+
+p_h_base = marginal(m_base, :StreamHealth)
+p_h_rest = marginal(m_restore, :StreamHealth)
+p_b_base = marginal(m_base, :AlgalBloom)
+p_b_rest = marginal(m_restore, :AlgalBloom)
+p_c_base = marginal(m_base, :CatchmentCondition)
+p_c_rest = marginal(m_restore, :CatchmentCondition)
+
+bn_rows = [
+    [&quot;P(StreamHealth = good)&quot;, probability(p_h_base, :good), probability(p_h_rest, :good)],
+    [&quot;P(StreamHealth = poor)&quot;, probability(p_h_base, :poor), probability(p_h_rest, :poor)],
+    [&quot;P(AlgalBloom = present)&quot;, probability(p_b_base, :present), probability(p_b_rest, :present)],
+    [&quot;P(CatchmentCondition = high)&quot;, probability(p_c_base, :high), probability(p_c_rest, :high)],
+    [&quot;P(CatchmentCondition = low)&quot;, probability(p_c_base, :low), probability(p_c_rest, :low)],
+]
+md_table([&quot;Catchment query&quot;, &quot;Baseline&quot;, &quot;do(Riparian=intact, Runoff=low)&quot;], bn_rows; digits=4)</code></pre><pre><code class="nohighlight hljs">Compatibility for :StreamHealth -&gt; true
+Compatibility for :AlgalBloom -&gt; true
+Compatibility for :MacroStress -&gt; true
+Compatibility for :CatchmentCondition -&gt; true</code></pre><table><tr><th style="text-align: left">Catchment query</th><th style="text-align: right">Baseline</th><th style="text-align: right">do(Riparian=intact, Runoff=low)</th></tr><tr><td style="text-align: left">P(StreamHealth = good)</td><td style="text-align: right">0.3855</td><td style="text-align: right">0.657</td></tr><tr><td style="text-align: left">P(StreamHealth = poor)</td><td style="text-align: right">0.3509</td><td style="text-align: right">0.1105</td></tr><tr><td style="text-align: left">P(AlgalBloom = present)</td><td style="text-align: right">0.5756</td><td style="text-align: right">0.2776</td></tr><tr><td style="text-align: left">P(CatchmentCondition = high)</td><td style="text-align: right">0.2764</td><td style="text-align: right">0.3926</td></tr><tr><td style="text-align: left">P(CatchmentCondition = low)</td><td style="text-align: right">0.2661</td><td style="text-align: right">0.152</td></tr></table><pre><code class="language-julia hljs">M_bn = [probability(p_h_base, :good)    probability(p_h_rest, :good);
+        probability(p_b_base, :present) probability(p_b_rest, :present);
+        probability(p_c_base, :high)    probability(p_c_rest, :high)]
+plt_bn = grouped_bars([&quot;StreamHealth=good&quot;, &quot;AlgalBloom=present&quot;, &quot;Condition=high&quot;],
+                      [&quot;Baseline&quot;, &quot;Riparian + Runoff intervention&quot;], M_bn;
+                      ylabel=&quot;Posterior probability&quot;,
+                      title=&quot;Catchment BN inference from elicited Cain, Noisy-OR &amp; Ranked-Node CPTs&quot;)
+png_figure(plt_bn)</code></pre><p><img src="../02_ecology_shelf_pooling_and_cpt_elicitation_files/figure-commonmark/cell-10-output-1.png" alt/></p><p>Restoring intact riparian buffers and reducing agricultural runoff raises <code>P(StreamHealth = good)</code> from <code>0.386</code> to <code>0.657</code>, more than halves algal bloom risk from <code>0.576</code> to <code>0.278</code>, and lifts <code>P(CatchmentCondition = high)</code> from <code>0.276</code> to <code>0.393</code> — all inferred directly in <code>BayesianNetworks.jl</code> from compact, auditable structured expert CPTs.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../01_ecology_cooke_classical_and_idea_elicitation/">« Cooke’s Classical Model (1991) and the IDEA four-step protocol (Hemming et al. 2018) in conservation ecology</a><a class="docs-footer-nextpage" href="../03_ecology_ahp_swing_and_credal_decisions/">AHP, Swing, and SMARTER conservation weights with credal decision analysis and coarsening certificates »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Wednesday 2 December 2026 21:48">Wednesday 2 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
