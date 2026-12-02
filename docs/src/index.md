@@ -84,3 +84,25 @@ julia> nor = noisy_or_cpt([0.2, 0.5]; leak=0.05);
 julia> round(nor.table[2, 2, 2]; digits=4)
 0.905
 ```
+
+## Case Studies & Tutorials
+
+- [Vignette 01 — Cooke's Classical Model and the IDEA four-step protocol](tutorials/01_ecology_cooke_classical_and_idea_elicitation.md):
+  calibration seed scoring, global/item/equal-weight Decision Makers, leave-one-seed-out
+  cross-validation, Round 1 → Round 2 logit-scale IDEA convergence, and `ResilienceCore`
+  provenance ledgers.
+- [Vignette 02 — SHELF elicitation, external Bayesianity, and catchment BN CPTs](tutorials/02_ecology_shelf_pooling_and_cpt_elicitation.md):
+  quantile, chips-and-bins roulette, and Beta-PERT fitting, Law of Total Variance
+  decomposition, exact external Bayesianity of `LogarithmicPool`, and Cain, Noisy-OR/MAX,
+  and Ranked-Node CPT binding in `BayesianNetworks.jl`.
+- [Vignette 03 — AHP, Swing, and SMARTER weights with credal decision analysis](tutorials/03_ecology_ahp_swing_and_credal_decisions.md):
+  consistency-checked group MCDA weights (`AIJ`/`AIP`, Swing, ROC), `AdditiveUtility`,
+  `CredalSet` ambiguity rules (`GammaMaximin`, `SmoothAmbiguity`, `EAdmissible`), and
+  total-variation coarsening certificates.
+- [Vignette 04 — IDEA workshop, PERT/Metalog fitting, 2D-MC QMRA, and epistemic EVPPI](tutorials/04_ecology_idea_workshop_and_mc2d_qmra.md):
+  end-to-end IDEA workshop CSV/JSON I/O, anonymised facilitator handouts, Winkler & Cooke
+  calibration scoring, quantile-anchored `PERT`/`Metalog`/`SplitNormal` and empirical
+  distributions, CRAN `mc2d` two-dimensional Monte Carlo QMRA with Iman–Conover rank
+  correlation and `mc_probtree`, decoupled `tornado_variability` vs.
+  `tornado_uncertainty`, and `DecisionAnalysis.jl` epistemic EVPI & EVPPI via
+  `mc_to_sample_belief`.
