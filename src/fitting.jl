@@ -207,7 +207,8 @@ Fields:
 - `expert::Symbol`: expert identifier.
 - `variable::Symbol`: elicited quantity name.
 - `family::Symbol`: fitted family (`:normal`, `:lognormal`, `:gamma`, `:beta`, `:t`,
-  `:pert`, `:triangular`).
+  `:pert`, `:triangular`, `:metalog`, `:kumaraswamy`, `:trapezoidal`, `:logitnormal`,
+  `:splitnormal`, `:empirical`).
 - `distribution::UnivariateDistribution`: fitted `Distributions.jl` distribution.
 - `ssq::Float64`: weighted sum of squared CDF discrepancies `∑ w_k (F(v_k) - p_k)^2`.
 - `lower::Float64`, `upper::Float64`: support bounds used during fitting.
@@ -229,7 +230,8 @@ struct FittedElicitation{D<:Distributions.UnivariateDistribution,P<:NamedTuple}
 end
 
 const _VALID_FIT_FAMILIES = (:auto, :normal, :lognormal, :gamma, :beta, :t, :pert,
-                             :triangular)
+                             :triangular, :metalog, :kumaraswamy, :trapezoidal,
+                             :logitnormal, :splitnormal, :empirical)
 
 function _initial_loc_scale(probs::Vector{Float64}, vals::Vector{Float64})
     # Estimate median by linear interpolation on (probs, vals)
@@ -421,11 +423,9 @@ function _fit_beta(probs::Vector{Float64}, vals::Vector{Float64}, w::Vector{Floa
 end
 
 function _beta_pert_dist(lo::Float64, mode::Float64, hi::Float64, lambda::Float64)
-    span = hi - lo
-    alpha = 1.0 + lambda * (mode - lo) / span
-    beta = 1.0 + lambda * (hi - mode) / span
-    return (lo == 0.0 && hi == 1.0) ? Beta(alpha, beta) : lo + span * Beta(alpha, beta),
-           alpha, beta
+    d = PERT(lo, mode, hi, lambda)
+    alpha, beta = _pert_beta_params(d)
+    return d, alpha, beta
 end
 
 function _fit_pert(probs::Vector{Float64}, vals::Vector{Float64}, w::Vector{Float64},
@@ -490,6 +490,31 @@ function _fit_single_family(fam::Symbol, probs::Vector{Float64}, vals::Vector{Fl
         return _fit_pert(probs, vals, w, lower, upper, pert_lambda)
     elseif fam === :triangular
         return _fit_triangular(probs, vals, w, lower, upper)
+    elseif fam === :metalog
+        # Deduplicate repeated cumulative probabilities (e.g., empty interior roulette bins)
+        up = Float64[]
+        uv = Float64[]
+        for i in eachindex(probs)
+            if isempty(up) || probs[i] > up[end]
+                push!(up, probs[i])
+                push!(uv, vals[i])
+            else
+                uv[end] = 0.5 * (uv[end] + vals[i])
+            end
+        end
+        fit_m = fit_metalog(up, uv; lower, upper, auto_feasible=true)
+        ssq = _cdf_ssq(fit_m.distribution, probs, vals, w)
+        return fit_m.distribution, ssq, fit_m.params
+    elseif fam === :kumaraswamy
+        return _fit_kumaraswamy(probs, vals, w, lower, upper)
+    elseif fam === :trapezoidal
+        return _fit_trapezoidal(probs, vals, w, lower, upper)
+    elseif fam === :logitnormal
+        return _fit_logitnormal(probs, vals, w, lower, upper)
+    elseif fam === :splitnormal
+        return _fit_splitnormal(probs, vals, w)
+    elseif fam === :empirical
+        return _fit_empirical(probs, vals, w, lower, upper)
     else
         throw(ArgumentError("unknown distribution family :$fam; expected one of $_VALID_FIT_FAMILIES"))
     end
@@ -518,9 +543,18 @@ Supported `family` options:
   quantiles).
 - `:gamma`: `Gamma(shape, scale = 1/rate)` shifted by `lower`.
 - `:beta`: `Beta(α, β)` scaled to `[lower, upper]` (requires finite bounds).
-- `:pert`: Modified Beta-PERT on `[lower, upper]` with shape parameter `pert_lambda`
-  (default `4.0`).
+- `:pert`: Modified Beta-PERT ([`PERT`](@ref)) on `[lower, upper]` with shape parameter
+  `pert_lambda` (default `4.0`).
 - `:triangular`: `TriangularDist(lower, upper, mode)` on `[lower, upper]`.
+- `:metalog`: Keelin (2016) [`Metalog`](@ref) quantile-parameterised distribution supporting
+  unbounded, semi-bounded, and doubly bounded supports.
+- `:kumaraswamy`: [`BoundedKumaraswamy`](@ref) double-bounded distribution on
+  `[lower, upper]`.
+- `:trapezoidal`: [`Trapezoidal`](@ref) piecewise-linear distribution on `[lower, upper]`.
+- `:logitnormal`: [`BoundedLogitNormal`](@ref) bounded distribution on `(lower, upper)`.
+- `:splitnormal`: asymmetric two-piece [`SplitNormal`](@ref) distribution.
+- `:empirical`: piecewise-linear [`EmpiricalContinuous`](@ref) CDF interpolating the
+  elicited quantiles or roulette histogram exactly on `[lower, upper]`.
 """
 function fit_elicited_distribution(j::QuantileJudgement;
                                    family::Symbol=:auto,
@@ -534,6 +568,17 @@ function fit_elicited_distribution(rj::RouletteJudgement;
                                    family::Symbol=:auto,
                                    tdf::Real=3.0,
                                    pert_lambda::Real=4.0)
+    if family === :empirical
+        cprobs = vcat(0.0, cumsum(rj.chips) ./ sum(rj.chips))
+        cprobs[end] = 1.0
+        d = EmpiricalContinuous(rj.lower, rj.upper, rj.bin_edges, cprobs)
+        probs, vals = _roulette_cdf_points(rj)
+        ssq = _cdf_ssq(d, probs, vals, ones(Float64, length(probs)))
+        params = (; knots=copy(d.knots), cumprobs=copy(d.cumprobs))
+        return FittedElicitation(rj.expert, rj.variable, :empirical, d, ssq, rj.lower,
+                                 rj.upper, params, Dict{Symbol,Float64}(:empirical => ssq),
+                                 rj)
+    end
     probs, vals = _roulette_cdf_points(rj)
     length(probs) >= 2 ||
         throw(ElicitationFitError(family,
@@ -603,8 +648,8 @@ on `[min, max]` with mode `mode` and shape concentration `lambda > 0` (standard 
 \\sigma^2 = \\frac{(\\mu - a)(b - \\mu)}{\\lambda + 3}.
 ```
 
-Returns a [`FittedElicitation`](@ref) whose `distribution` is `Beta(α, β)` (when `[a, b] = [0, 1]`)
-or `LocationScale(a, b - a, Beta(α, β))`, matching the exact mode, mean, and variance.
+Returns a [`FittedElicitation`](@ref) whose `distribution` is a first-class
+[`PERT`](@ref)`(min, mode, max, lambda)`, matching the exact mode, mean, and variance.
 """
 function fit_beta_pert(min_val::Real, mode_val::Real, max_val::Real;
                        lambda::Real=4.0,

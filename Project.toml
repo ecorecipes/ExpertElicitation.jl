@@ -1,11 +1,12 @@
 name = "ExpertElicitation"
 uuid = "9c78b49a-bc65-4265-a875-57edaa317240"
-version = "0.1.1"
+version = "0.1.2"
 authors = ["Simon Frost <sdwfrost@gmail.com>"]
 
 [deps]
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 EcologicalInterfaces = "8e6d5b20-9a4f-4c72-b61e-3f2d7c8a9104"
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Logging = "56ddb016-857b-54e1-b83d-db4d58db5568"
 Optim = "429524aa-4258-5aef-a3af-852621145aeb"
@@ -52,9 +53,8 @@ julia = "1.13"
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 BayesianNetworks = "47d2e50c-3d9a-425e-96fd-023c794d3c65"
 DecisionAnalysis = "6a9d793e-d09c-4461-8cb4-55c12d181024"
-JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 ResilienceCore = "e31f93f6-99b1-4a70-b0c5-c402beffe4e1"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "BayesianNetworks", "DecisionAnalysis", "JSON", "ResilienceCore", "Test"]
+test = ["Aqua", "BayesianNetworks", "DecisionAnalysis", "ResilienceCore", "Test"]

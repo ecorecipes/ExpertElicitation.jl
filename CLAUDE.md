@@ -12,11 +12,12 @@ ecosystem.
 `ecorecipes` ecosystem.
 
 - Hard dependencies: `Distributions`, `EcologicalInterfaces` (via `[sources]` GitHub URL),
-  `Optim`, `SpecialFunctions`, `Tables`, and Julia standard libraries (`LinearAlgebra`,
-  `Logging`, `Random`, `Statistics`).
+  `JSON` (`"0.21, 1"`), `Optim`, `SpecialFunctions`, `Tables`, and Julia standard libraries
+  (`LinearAlgebra`, `Logging`, `Random`, `Statistics`).
 - Weak-dependency extensions (`ext/`):
   - `DecisionAnalysis` -> `ExpertElicitationDecisionAnalysisExt`
-    (`experts_to_credal_set`, `elicited_sample_belief`, `elicited_additive_utility`).
+    (`experts_to_credal_set`, `elicited_sample_belief`, `elicited_additive_utility`,
+    `mc_to_sample_belief`).
   - `BayesianNetworks` -> `ExpertElicitationBayesianNetworksExt`
     (`elicited_cpt_to_factor`, `bind_elicited_cpt`, `check_bn_cpt_compatibility`).
   - `ResilienceCore` -> `ExpertElicitationResilienceCoreExt`

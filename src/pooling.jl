@@ -3,20 +3,8 @@
 # divergence / disagreement matrices (KL, Jensen-Shannon, Total Variation, 1-Wasserstein).
 
 # ==============================================================================
-# 1. Gauss-Legendre Quadrature & Numerical Helpers
+# 1. Numerical Helpers (Gauss-Legendre quadrature shared from distributions.jl)
 # ==============================================================================
-
-function _gauss_legendre(n::Int)
-    n == 1 && return Float64[0.0], Float64[2.0]
-    b = Float64[k / sqrt(4.0 * k * k - 1.0) for k in 1:(n - 1)]
-    F = eigen(SymTridiagonal(zeros(Float64, n), b))
-    xs = Float64.(F.values)
-    ws = Float64[2.0 * F.vectors[1, i]^2 for i in 1:n]
-    return xs, ws
-end
-
-const _GL16_NODES, _GL16_WEIGHTS = _gauss_legendre(16)
-const _GL32_NODES, _GL32_WEIGHTS = _gauss_legendre(32)
 
 function _logsumexp_weighted(log_vals::Vector{Float64}, weights::Vector{Float64})
     m = -Inf
@@ -187,25 +175,6 @@ function _build_panels(lo::Float64, hi::Float64,
     end
     clean[end] = hi
     return clean
-end
-
-function _panel_integral(f, panels::Vector{Float64};
-                         nodes::Vector{Float64}=_GL16_NODES,
-                         weights::Vector{Float64}=_GL16_WEIGHTS)
-    total = 0.0
-    for k in 1:(length(panels) - 1)
-        a = panels[k]
-        b = panels[k + 1]
-        mid = 0.5 * (a + b)
-        half = 0.5 * (b - a)
-        sub = 0.0
-        @inbounds for i in eachindex(nodes)
-            v = f(mid + half * nodes[i])
-            isfinite(v) && (sub += weights[i] * v)
-        end
-        total += half * sub
-    end
-    return total
 end
 
 # ==============================================================================
@@ -404,6 +373,27 @@ function _try_exact_log_pool(comps::Vector{Distributions.UnivariateDistribution}
         v = 1.0 / tau
         mu = v * sum(ws[i] * ds[i].μ / (ds[i].σ^2) for i in eachindex(ds))
         return LogNormal(mu, sqrt(v))
+    elseif all(d -> d isa PERT, ds)
+        a0 = Float64(ds[1].a)
+        b0 = Float64(ds[1].b)
+        if all(d -> isapprox(Float64(d.a), a0; atol=1e-12) &&
+                    isapprox(Float64(d.b), b0; atol=1e-12), ds)
+            lam_bar = sum(ws[i] * Float64(ds[i].λ) for i in eachindex(ds))
+            m_bar = sum(ws[i] * Float64(ds[i].λ) * Float64(ds[i].m) for i in eachindex(ds)) /
+                    lam_bar
+            return PERT(a0, clamp(m_bar, a0, b0), b0, lam_bar)
+        end
+    elseif all(d -> d isa BoundedLogitNormal, ds)
+        lo0 = Float64(ds[1].lower)
+        hi0 = Float64(ds[1].upper)
+        if all(d -> isapprox(Float64(d.lower), lo0; atol=1e-12) &&
+                    isapprox(Float64(d.upper), hi0; atol=1e-12), ds)
+            tau = sum(ws[i] / (Float64(ds[i].σ)^2) for i in eachindex(ds))
+            v = 1.0 / tau
+            mu = v * sum(ws[i] * Float64(ds[i].μ) / (Float64(ds[i].σ)^2)
+                         for i in eachindex(ds))
+            return BoundedLogitNormal(mu, sqrt(v), lo0, hi0)
+        end
     elseif all(d -> d isa Exponential, ds)
         rate = sum(ws[i] / Distributions.scale(ds[i]) for i in eachindex(ds))
         return Exponential(1.0 / rate)

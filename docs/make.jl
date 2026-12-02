@@ -22,7 +22,10 @@ function tutorial_pages()
     end
 end
 
-reference = Any["API Reference" => ["Distribution fitting, IDEA and Cooke's Classical Model" => "api/fitting_cooke.md",
+reference = Any["API Reference" => ["Elicitation distributions (PERT, Metalog, bounded & empirical)" => "api/distributions.md",
+                                    "Distribution fitting, IDEA and Cooke's Classical Model" => "api/fitting_cooke.md",
+                                    "IDEA / SHELF workshops, feedback, calibration & I/O" => "api/workshop.md",
+                                    "Two-dimensional Monte Carlo (mc2d)" => "api/mc2d.md",
                                     "Opinion pooling, divergences and structured CPTs" => "api/pooling_cpt.md",
                                     "MCDA weights and protocol provenance" => "api/mcda_weights.md",
                                     "Ecosystem interfaces, extensions and exceptions" => "api/extensions.md"]]

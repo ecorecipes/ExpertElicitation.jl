@@ -4,6 +4,7 @@
     lp = LinearPool([d1, d2])
     ecpt = noisy_or_cpt([0.3, 0.5])
     sw = swing_weights([100.0, 50.0]; criteria=[:a, :b])
+    mc_u = mc_stoc(d1, :U; nsu=10)
 
     for (fn, pkg, thunk) in ((:experts_to_credal_set, :DecisionAnalysis,
                               () -> experts_to_credal_set([d1, d2], [0.3, 0.5, 0.7])),
@@ -11,6 +12,8 @@
                               () -> elicited_sample_belief(lp; n_draws=10)),
                              (:elicited_additive_utility, :DecisionAnalysis,
                               () -> elicited_additive_utility(sw, [:a, :b])),
+                             (:mc_to_sample_belief, :DecisionAnalysis,
+                              () -> mc_to_sample_belief(mc_u)),
                              (:elicited_cpt_to_factor, :BayesianNetworks,
                               () -> elicited_cpt_to_factor(ecpt)),
                              (:bind_elicited_cpt, :BayesianNetworks,

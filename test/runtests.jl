@@ -18,6 +18,9 @@ using Tables
     using ResilienceCore: ResilienceCore
 
     include("test_fitting.jl")
+    include("test_distributions.jl")
+    include("test_workshop.jl")
+    include("test_mc2d.jl")
     include("test_cooke.jl")
     include("test_pooling.jl")
     include("test_cpt.jl")

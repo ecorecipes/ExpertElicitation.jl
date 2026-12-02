@@ -5,8 +5,9 @@ using Distributions: Distributions
 using EcologicalInterfaces: parameter_draws
 using ExpertElicitation: ExpertElicitation, AHPGroupResult, AHPResult, ElicitedPrior,
                          FittedElicitation, LinearPool, LogarithmicPool, MCDAWeightResult,
-                         MedianPool
+                         MCModel, MCNode, MedianPool, mc_prob, ndunc, ndvar, nvariates
 using Random: AbstractRNG, Xoshiro
+using Statistics: Statistics, mean, median, std, var
 
 _unwrap(d::FittedElicitation) = d.distribution
 _unwrap(d::Distributions.UnivariateDistribution) = d
@@ -353,6 +354,122 @@ function _elicited_additive_utility(weights, funcs; normalize::Bool=true)
     end
 
     return AdditiveUtility(util_vec; weights=w)
+end
+
+function _collapse_mc_node_to_u(node::MCNode, nsu_target::Int, stat::Symbol,
+                                prob::Union{Nothing,Float64},
+                                threshold::Union{Nothing,Float64}, direction::Symbol,
+                                variate::Int, apply_threshold_to_u::Bool)
+    (1 <= variate <= nvariates(node)) ||
+        throw(ArgumentError("variate must lie in 1:$(nvariates(node)), got $variate"))
+    sv = ndvar(node)
+    su = ndunc(node)
+    raw_u = if threshold !== nothing && (sv > 1 || apply_threshold_to_u)
+        mc_prob(node, threshold; direction, variate).draws
+    else
+        vals = Vector{Float64}(undef, su)
+        for u in 1:su
+            if sv == 1
+                vals[u] = if stat === :sd || stat === :var
+                    0.0
+                else
+                    Float64(node.data[1, u, variate])
+                end
+            else
+                col = Float64[Float64(node.data[i, u, variate]) for i in 1:sv]
+                vals[u] = if prob !== nothing
+                    Float64(Statistics.quantile(col, prob))
+                elseif stat === :mean
+                    mean(col)
+                elseif stat === :median
+                    median(col)
+                elseif stat === :sd
+                    std(col)
+                elseif stat === :var
+                    var(col)
+                elseif stat === :min
+                    minimum(col)
+                elseif stat === :max
+                    maximum(col)
+                else
+                    throw(ArgumentError("stat must be :mean, :median, :sd, :var, :min, or :max, got :$stat"))
+                end
+            end
+        end
+        vals
+    end
+    return su == nsu_target ? raw_u : fill(raw_u[1], nsu_target)
+end
+
+function _mc_to_sample_belief(model::MCModel;
+                              inputs::Union{Nothing,AbstractVector}=nothing,
+                              stat::Symbol=:mean,
+                              prob::Union{Nothing,Real}=nothing,
+                              threshold::Union{Nothing,Real}=nothing,
+                              direction::Symbol=:gt,
+                              variate::Integer=1)
+    stat in (:mean, :median, :sd, :var, :min, :max) ||
+        throw(ArgumentError("stat must be :mean, :median, :sd, :var, :min, or :max, got :$stat"))
+    p_val = if prob === nothing
+        nothing
+    else
+        pf = Float64(prob)
+        (isfinite(pf) && 0.0 <= pf <= 1.0) ||
+            throw(ArgumentError("prob must lie in [0, 1], got $prob"))
+        pf
+    end
+    t_val = if threshold === nothing
+        nothing
+    else
+        tf = Float64(threshold)
+        isfinite(tf) || throw(ArgumentError("threshold must be finite, got $threshold"))
+        tf
+    end
+
+    names = if inputs === nothing
+        keys(model)
+    else
+        isempty(inputs) && throw(ArgumentError("inputs must be non-empty"))
+        ns = Symbol[Symbol(x) for x in inputs]
+        for s in ns
+            haskey(model, s) || throw(KeyError(s))
+        end
+        ns
+    end
+    nsu = ndunc(model)
+    vi = Int(variate)
+    cols = Tuple(_collapse_mc_node_to_u(model[s], nsu, stat, p_val, t_val, direction, vi,
+                                        false) for s in names)
+    return SampleBelief(NamedTuple{Tuple(names)}(cols))
+end
+
+function _mc_to_sample_belief(node::MCNode;
+                              name::Union{Symbol,AbstractString}=:theta,
+                              stat::Symbol=:mean,
+                              prob::Union{Nothing,Real}=nothing,
+                              threshold::Union{Nothing,Real}=nothing,
+                              direction::Symbol=:gt,
+                              variate::Integer=1)
+    stat in (:mean, :median, :sd, :var, :min, :max) ||
+        throw(ArgumentError("stat must be :mean, :median, :sd, :var, :min, or :max, got :$stat"))
+    p_val = if prob === nothing
+        nothing
+    else
+        pf = Float64(prob)
+        (isfinite(pf) && 0.0 <= pf <= 1.0) ||
+            throw(ArgumentError("prob must lie in [0, 1], got $prob"))
+        pf
+    end
+    t_val = if threshold === nothing
+        nothing
+    else
+        tf = Float64(threshold)
+        isfinite(tf) || throw(ArgumentError("threshold must be finite, got $threshold"))
+        tf
+    end
+    col = _collapse_mc_node_to_u(node, ndunc(node), stat, p_val, t_val, direction,
+                                 Int(variate), true)
+    return SampleBelief(NamedTuple{(Symbol(name),)}((col,)))
 end
 
 end # module ExpertElicitationDecisionAnalysisExt

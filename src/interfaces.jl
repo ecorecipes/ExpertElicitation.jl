@@ -168,6 +168,33 @@ function elicited_additive_utility(args...; kwargs...)
 end
 
 """
+    mc_to_sample_belief(model::MCModel; inputs=nothing, stat=:mean, prob=nothing,
+                        threshold=nothing, direction=:gt, variate=1)
+    mc_to_sample_belief(node::MCNode; name=:theta, stat=:mean, prob=nothing,
+                        threshold=nothing, direction=:gt, variate=1)
+
+Collapse aleatory variability (`V`, dimension 1) within each epistemic uncertainty replicate
+(`U`, `1:ndunc`) of a two-dimensional Monte Carlo [`MCModel`](@ref) or [`MCNode`](@ref)
+into a `DecisionAnalysis.SampleBelief` over the epistemic draws, enabling direct epistemic
+`evpi` / `evppi` / `evsi` value-of-information analysis on a 2D-MC risk model.
+
+- If `threshold !== nothing`, collapses each node to its variability exceedance probability
+  `P(X ∘ threshold)` (`direction ∈ (:gt, :ge, :lt, :le)`).
+- Else if `prob !== nothing`, collapses each node to its variability quantile at `prob`.
+- Otherwise collapses via `stat ∈ (:mean, :median, :sd, :var, :min, :max)`.
+- Pure `:U` nodes (`ndvar == 1`) pass their epistemic draws through directly; `:V` and
+  `:zero` nodes broadcast their collapsed variability statistic across `1:ndunc`.
+
+Requires `using DecisionAnalysis` (extension `ExpertElicitationDecisionAnalysisExt`).
+"""
+function mc_to_sample_belief(args...; kwargs...)
+    ext = Base.get_extension(ExpertElicitation, :ExpertElicitationDecisionAnalysisExt)
+    ext === nothing &&
+        throw(MissingElicitationExtensionError(:mc_to_sample_belief, :DecisionAnalysis))
+    return ext._mc_to_sample_belief(args...; kwargs...)
+end
+
+"""
     elicited_cpt_to_factor(ecpt::ElicitedCPT)
 
 Convert an [`ElicitedCPT`](@ref) (produced by [`cain_cpt`](@ref), [`noisy_or_cpt`](@ref),
@@ -326,6 +353,99 @@ function Tables.rows(c::ElicitationProtocolCard)
              notes=c.notes)]
 end
 
+Tables.istable(::Type{ElicitationWorkshop}) = true
+Tables.rowaccess(::Type{ElicitationWorkshop}) = true
+function Tables.rows(ws::ElicitationWorkshop)
+    q_map = Dict{Symbol,ElicitationQuestion}(q.id => q for q in ws.questions)
+    alias_map = Dict{Symbol,String}(e.id => (e.alias === nothing ? String(e.id) : e.alias)
+                                    for e in ws.experts)
+    out = NamedTuple[]
+    sizehint!(out, length(ws.responses))
+    for r in ws.responses
+        q = q_map[r.variable]
+        push!(out,
+              (; expert=r.expert, alias=get(alias_map, r.expert, String(r.expert)),
+               question_id=r.variable, prompt=q.prompt, units=q.units, is_seed=q.is_seed,
+               realization=q.realization, round=r.round, low=r.low, best=r.best,
+               high=r.high, confidence=r.confidence, lower=r.lower, upper=r.upper,
+               rationale=get(ws.rationales, (r.expert, r.variable, r.round), "")))
+    end
+    return out
+end
+
+Tables.istable(::Type{WorkshopFeedbackReport}) = true
+Tables.rowaccess(::Type{WorkshopFeedbackReport}) = true
+function Tables.rows(rep::WorkshopFeedbackReport)
+    return [(; question_id=rep.question_id, round=rep.round, label=rep.labels[i],
+             low=rep.estimates[i].low, best=rep.estimates[i].best,
+             high=rep.estimates[i].high,
+             width=rep.estimates[i].high - rep.estimates[i].low,
+             original_confidence=rep.estimates[i].original_confidence,
+             is_outlier=rep.outlier_flags[i], rationale=rep.rationales[i])
+            for i in eachindex(rep.estimates)]
+end
+
+Tables.istable(::Type{IDEAScorecard}) = true
+Tables.rowaccess(::Type{IDEAScorecard}) = true
+function Tables.rows(sc::IDEAScorecard)
+    return [(; expert=es.expert, n_seeds=es.n_seeds,
+             empirical_coverage=es.empirical_coverage,
+             calibration_bias=es.calibration_bias,
+             mean_interval_score=es.mean_interval_score,
+             mean_abs_error=es.mean_abs_error, cooke_calibration=es.cooke_calibration,
+             cooke_information=es.cooke_information,
+             performance_weight=es.performance_weight, equal_weight=es.equal_weight)
+            for es in sc.expert_scores]
+end
+
+Tables.istable(::Type{MCModel}) = true
+Tables.rowaccess(::Type{MCModel}) = true
+function Tables.rows(m::MCModel)
+    col_names = Tuple(vcat(Symbol[:v, :u], m.names))
+    n_tot = m.nsv * m.nsu
+    out = Vector{NamedTuple}(undef, n_tot)
+    idx = 0
+    for u in 1:(m.nsu), v in 1:(m.nsv)
+        idx += 1
+        vals = Vector{Any}(undef, length(m.nodes) + 2)
+        vals[1] = v
+        vals[2] = u
+        for k in eachindex(m.nodes)
+            vals[k + 2] = _mc_elem(m.nodes[k], v, u, 1)
+        end
+        out[idx] = NamedTuple{col_names}(Tuple(vals))
+    end
+    return out
+end
+
+Tables.istable(::Type{MCSummary}) = true
+Tables.rowaccess(::Type{MCSummary}) = true
+function Tables.rows(s::MCSummary)
+    return [(; name=s.name, stat=s.stat_names[i], median=s.median[i], mean=s.mean[i],
+             lower=s.lower[i], upper=s.upper[i]) for i in eachindex(s.stat_names)]
+end
+
+Tables.istable(::Type{TornadoResult}) = true
+Tables.rowaccess(::Type{TornadoResult}) = true
+function Tables.rows(t::TornadoResult)
+    return [(; output=t.output, input=t.inputs[i], method=t.method, median=t.median[i],
+             mean=t.mean[i], lower=t.lower[i], upper=t.upper[i])
+            for i in eachindex(t.inputs)]
+end
+
+Tables.istable(::Type{TornadoUncertaintyResult}) = true
+Tables.rowaccess(::Type{TornadoUncertaintyResult}) = true
+function Tables.rows(t::TornadoUncertaintyResult)
+    out = NamedTuple[]
+    sizehint!(out, length(t.inputs) * length(t.stat_names))
+    for i in eachindex(t.inputs), j in eachindex(t.stat_names)
+        push!(out,
+              (; output=t.output, input=t.inputs[i], stat=t.stat_names[j], method=t.method,
+               correlation=t.correlations[i, j]))
+    end
+    return out
+end
+
 # ==============================================================================
 # 4. Plain-Text Base.show Formatting (no emojis, <= 80 columns)
 # ==============================================================================
@@ -471,5 +591,139 @@ function Base.show(io::IO, ::MIME"text/plain", c::ElicitationProtocolCard)
     print(io, "ElicitationProtocolCard(:", c.study_name, ", protocol=:", c.protocol, ", ",
           length(c.experts), " experts, ", length(c.target_variables), " target(s), ",
           c.n_seed_questions, " seed(s), ", c.n_rounds, " round(s))")
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", q::ElicitationQuestion)
+    kind = q.is_seed ? "seed" : "target"
+    print(io, "ElicitationQuestion(:", q.id, ", ", kind, ", bounds=[", _fmt_num(q.lower),
+          ", ", _fmt_num(q.upper), "], target=",
+          Int(round(100.0 * q.target_confidence)), "%, scale=:", q.scale)
+    if q.realization !== nothing
+        print(io, ", realization=", _fmt_num(q.realization))
+    end
+    print(io, ")")
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", e::ExpertProfile)
+    print(io, "ExpertProfile(:", e.id)
+    if e.alias !== nothing
+        print(io, ", alias=\"", e.alias, "\"")
+    end
+    if !isempty(e.domain)
+        print(io, ", domain=\"", e.domain, "\"")
+    end
+    print(io, ")")
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", ws::ElicitationWorkshop)
+    n_seed = count(q -> q.is_seed, ws.questions)
+    n_tgt = length(ws.questions) - n_seed
+    print(io, "ElicitationWorkshop(\"", ws.title, "\", protocol=:", ws.protocol, ", ",
+          length(ws.questions), " question(s) [", n_seed, " seed, ", n_tgt, " target], ",
+          length(ws.experts), " expert(s), ", length(ws.responses), " response(s))")
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", rep::WorkshopFeedbackReport)
+    pct = Int(round(100.0 * rep.target_confidence))
+    println(io, "WorkshopFeedbackReport(:", rep.question_id, ", round=", rep.round, ", ",
+            length(rep.estimates), " experts, ", pct, "% CI, scale=:", rep.scale, ")")
+    println(io, "  mean=[", _fmt_num(rep.group_mean_low), ", ",
+            _fmt_num(rep.group_mean_best), ", ", _fmt_num(rep.group_mean_high),
+            "], median=[", _fmt_num(rep.group_median_low), ", ",
+            _fmt_num(rep.group_median_best), ", ", _fmt_num(rep.group_median_high), "]")
+    print(io, "  best_sd=", _fmt_num(rep.best_sd), ", mean_width=",
+          _fmt_num(rep.mean_width), ", outliers=", count(identity, rep.outlier_flags))
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", es::ExpertIDEAScore)
+    print(io, "ExpertIDEAScore(:", es.expert, ", cov=",
+          _fmt_num(100.0 * es.empirical_coverage; digits=1), "%, winkler=",
+          _fmt_num(es.mean_interval_score), ", cal=", _fmt_num(es.cooke_calibration),
+          ", weight=", _fmt_num(es.performance_weight), ")")
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", tc::IDEATargetComparison)
+    println(io, "IDEATargetComparison(:", tc.question_id, ", family=:",
+            tc.distribution_family, ", target=", Int(round(100.0 * tc.target_confidence)),
+            "%)")
+    println(io, "  equal_mean=[", _fmt_num(tc.equal_mean_low), ", ",
+            _fmt_num(tc.equal_mean_best), ", ", _fmt_num(tc.equal_mean_high),
+            "], median=[", _fmt_num(tc.median_low), ", ", _fmt_num(tc.median_best), ", ",
+            _fmt_num(tc.median_high), "]")
+    print(io, "  perf_weighted=[", _fmt_num(tc.perf_weighted_low), ", ",
+          _fmt_num(tc.perf_weighted_best), ", ", _fmt_num(tc.perf_weighted_high), "]")
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", sc::IDEAScorecard)
+    println(io, "IDEAScorecard(\"", sc.workshop_title, "\", ", length(sc.expert_scores),
+            " experts, ", sc.n_seeds, " seed(s), ", sc.n_targets, " target(s), family=:",
+            sc.distribution_family, ")")
+    rows = [[String(es.expert), _fmt_num(es.empirical_coverage; digits=3),
+             _fmt_num(es.mean_interval_score; digits=3),
+             _fmt_num(es.cooke_calibration; digits=4),
+             _fmt_num(es.performance_weight; digits=4)] for es in sc.expert_scores]
+    _print_table(io, ["expert", "cov", "winkler", "cal", "weight"], rows)
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", n::MCNode)
+    nsv, nsu, nv = size(n.data)
+    vals = Float64.(vec(n.data))
+    print(io, "MCNode{", eltype(n), "}(:", n.type, ", dims=(", nsv, ", ", nsu, ", ", nv,
+          "); mean=", _fmt_num(mean(vals)), ", median=", _fmt_num(median(vals)),
+          ", range=[",
+          _fmt_num(minimum(vals)), ", ", _fmt_num(maximum(vals)), "])")
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", m::MCModel)
+    println(io, "MCModel (", length(m.names), " nodes; ndvar=", m.nsv, ", ndunc=", m.nsu,
+            ")")
+    rows = Vector{String}[]
+    for i in eachindex(m.names)
+        nd = m.nodes[i]
+        vals = Float64.(vec(nd.data))
+        push!(rows,
+              [String(m.names[i]), String(nd.type), string(size(nd.data)),
+               _fmt_num(mean(vals)), _fmt_num(median(vals))])
+    end
+    _print_table(io, ["node", "type", "dims", "mean", "median"], rows)
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", s::MCSummary)
+    println(io, "MCSummary(:", s.name, ", type=:", s.type, ", dims=(", s.nsv, ", ", s.nsu,
+            ", ", s.nvariates, "), lim=[", _fmt_num(s.lim[1]; digits=3), ", ",
+            _fmt_num(s.lim[2]; digits=3), "])")
+    rows = [[String(s.stat_names[i]), _fmt_num(s.median[i]), _fmt_num(s.mean[i]),
+             _fmt_num(s.lower[i]), _fmt_num(s.upper[i])]
+            for i in eachindex(s.stat_names)]
+    _print_table(io, ["stat", "median", "mean", "lower", "upper"], rows)
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", t::TornadoResult)
+    println(io, "TornadoResult(output=:", t.output, ", method=:", t.method, ", lim=[",
+            _fmt_num(t.lim[1]; digits=3), ", ", _fmt_num(t.lim[2]; digits=3), "])")
+    rows = [[String(t.inputs[i]), _fmt_num(t.median[i]), _fmt_num(t.lower[i]),
+             _fmt_num(t.upper[i])] for i in eachindex(t.inputs)]
+    _print_table(io, ["input", "median", "lower", "upper"], rows)
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", t::TornadoUncertaintyResult)
+    println(io, "TornadoUncertaintyResult(output=:", t.output, ", method=:", t.method, ")")
+    headers = vcat(String["input"], String[String(s) for s in t.stat_names])
+    rows = [vcat(String[String(t.inputs[i])],
+                 String[_fmt_num(t.correlations[i, j]) for j in eachindex(t.stat_names)])
+            for i in eachindex(t.inputs)]
+    _print_table(io, headers, rows)
     return nothing
 end
