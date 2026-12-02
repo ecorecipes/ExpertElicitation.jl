@@ -20,15 +20,19 @@ struct ElicitedPrior
     names::Vector{Symbol}
     distributions::Vector{Distributions.UnivariateDistribution}
 
-    function ElicitedPrior(names::AbstractVector{Symbol},
-                           distributions::AbstractVector{<:Distributions.UnivariateDistribution})
+    function ElicitedPrior(
+            names::AbstractVector{Symbol},
+            distributions::AbstractVector{<:Distributions.UnivariateDistribution}
+        )
         isempty(names) &&
             throw(ArgumentError("ElicitedPrior requires at least 1 parameter"))
         length(names) == length(distributions) ||
             throw(ArgumentError("names length ($(length(names))) must equal distributions length ($(length(distributions)))"))
         allunique(names) || throw(ArgumentError("parameter names must be distinct: $names"))
-        return new(collect(Symbol, names),
-                   Distributions.UnivariateDistribution[d for d in distributions])
+        return new(
+            collect(Symbol, names),
+            Distributions.UnivariateDistribution[d for d in distributions]
+        )
     end
 end
 
@@ -50,22 +54,28 @@ end
 function ElicitedPrior(dict::AbstractDict)
     isempty(dict) && throw(ArgumentError("ElicitedPrior requires at least 1 parameter"))
     ks = sort!(Symbol[Symbol(k) for k in keys(dict)])
-    lookup = Dict{Symbol,Any}(Symbol(k) => v for (k, v) in pairs(dict))
+    lookup = Dict{Symbol, Any}(Symbol(k) => v for (k, v) in pairs(dict))
     ds = Distributions.UnivariateDistribution[_unwrap_dist(lookup[k]) for k in ks]
     return ElicitedPrior(ks, ds)
 end
 
-function EcologicalInterfaces.draw_weights(::Union{ElicitedPrior,FittedElicitation,
-                                                   LinearPool,LogarithmicPool,MedianPool};
-                                           n_draws::Integer=1000)
+function EcologicalInterfaces.draw_weights(
+        ::Union{
+            ElicitedPrior, FittedElicitation,
+            LinearPool, LogarithmicPool, MedianPool,
+        };
+        n_draws::Integer = 1000
+    )
     nd = Int(n_draws)
     nd >= 1 || throw(ArgumentError("n_draws must be >= 1, got $n_draws"))
     return fill(1.0 / nd, nd)
 end
 
-function EcologicalInterfaces.parameter_draws(prior::ElicitedPrior;
-                                              n_draws::Integer=1000,
-                                              rng::AbstractRNG=Xoshiro(1))
+function EcologicalInterfaces.parameter_draws(
+        prior::ElicitedPrior;
+        n_draws::Integer = 1000,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     nd = Int(n_draws)
     nd >= 1 || throw(ArgumentError("n_draws must be >= 1, got $n_draws"))
     syms = Tuple(prior.names)
@@ -73,21 +83,27 @@ function EcologicalInterfaces.parameter_draws(prior::ElicitedPrior;
     return NamedTuple{syms}(cols)
 end
 
-function EcologicalInterfaces.parameter_draws(fit::FittedElicitation;
-                                              n_draws::Integer=1000,
-                                              parameter::Union{Symbol,AbstractString}=fit.variable,
-                                              rng::AbstractRNG=Xoshiro(1))
+function EcologicalInterfaces.parameter_draws(
+        fit::FittedElicitation;
+        n_draws::Integer = 1000,
+        parameter::Union{Symbol, AbstractString} = fit.variable,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     nd = Int(n_draws)
     nd >= 1 || throw(ArgumentError("n_draws must be >= 1, got $n_draws"))
     vals = Float64[Float64(rand(rng, fit.distribution)) for _ in 1:nd]
     return NamedTuple{(Symbol(parameter),)}((vals,))
 end
 
-function EcologicalInterfaces.parameter_draws(pool::Union{LinearPool,LogarithmicPool,
-                                                          MedianPool};
-                                              n_draws::Integer=1000,
-                                              parameter::Union{Symbol,AbstractString}=:theta,
-                                              rng::AbstractRNG=Xoshiro(1))
+function EcologicalInterfaces.parameter_draws(
+        pool::Union{
+            LinearPool, LogarithmicPool,
+            MedianPool,
+        };
+        n_draws::Integer = 1000,
+        parameter::Union{Symbol, AbstractString} = :theta,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     nd = Int(n_draws)
     nd >= 1 || throw(ArgumentError("n_draws must be >= 1, got $n_draws"))
     vals = Float64[Float64(rand(rng, pool)) for _ in 1:nd]
@@ -162,8 +178,12 @@ Requires `using DecisionAnalysis` (extension `ExpertElicitationDecisionAnalysisE
 function elicited_additive_utility(args...; kwargs...)
     ext = Base.get_extension(ExpertElicitation, :ExpertElicitationDecisionAnalysisExt)
     ext === nothing &&
-        throw(MissingElicitationExtensionError(:elicited_additive_utility,
-                                               :DecisionAnalysis))
+        throw(
+        MissingElicitationExtensionError(
+            :elicited_additive_utility,
+            :DecisionAnalysis
+        )
+    )
     return ext._elicited_additive_utility(args...; kwargs...)
 end
 
@@ -237,8 +257,12 @@ Requires `using BayesianNetworks` (extension `ExpertElicitationBayesianNetworksE
 function check_bn_cpt_compatibility(args...; kwargs...)
     ext = Base.get_extension(ExpertElicitation, :ExpertElicitationBayesianNetworksExt)
     ext === nothing &&
-        throw(MissingElicitationExtensionError(:check_bn_cpt_compatibility,
-                                               :BayesianNetworks))
+        throw(
+        MissingElicitationExtensionError(
+            :check_bn_cpt_compatibility,
+            :BayesianNetworks
+        )
+    )
     return ext._check_bn_cpt_compatibility(args...; kwargs...)
 end
 
@@ -256,8 +280,12 @@ Requires `using ResilienceCore` (extension `ExpertElicitationResilienceCoreExt`)
 function elicitation_coarsening_bound(args...; kwargs...)
     ext = Base.get_extension(ExpertElicitation, :ExpertElicitationResilienceCoreExt)
     ext === nothing &&
-        throw(MissingElicitationExtensionError(:elicitation_coarsening_bound,
-                                               :ResilienceCore))
+        throw(
+        MissingElicitationExtensionError(
+            :elicitation_coarsening_bound,
+            :ResilienceCore
+        )
+    )
     return ext._elicitation_coarsening_bound(args...; kwargs...)
 end
 
@@ -268,46 +296,62 @@ end
 Tables.istable(::Type{CookeResult}) = true
 Tables.rowaccess(::Type{CookeResult}) = true
 function Tables.rows(r::CookeResult)
-    return [(; expert=r.experts[i], calibration=r.calibration[i],
-             information_seed=r.information_seed[i],
-             information_all=r.information_all[i],
-             unnormalized_weight=r.unnormalized_weights[i],
-             global_weight=r.global_weights[i],
-             equal_weight=r.equal_weights[i]) for i in eachindex(r.experts)]
+    return [
+        (;
+            expert = r.experts[i], calibration = r.calibration[i],
+            information_seed = r.information_seed[i],
+            information_all = r.information_all[i],
+            unnormalized_weight = r.unnormalized_weights[i],
+            global_weight = r.global_weights[i],
+            equal_weight = r.equal_weights[i],
+        ) for i in eachindex(r.experts)
+    ]
 end
 
 Tables.istable(::Type{IDEASummary}) = true
 Tables.rowaccess(::Type{IDEASummary}) = true
 function Tables.rows(s::IDEASummary)
     if s.round2 === nothing
-        return [(; expert=e.expert, round1_low=e.low, round1_best=e.best,
-                 round1_high=e.high, orig_confidence=e.original_confidence)
-                for e in s.round1]
+        return [
+            (;
+                expert = e.expert, round1_low = e.low, round1_best = e.best,
+                round1_high = e.high, orig_confidence = e.original_confidence,
+            )
+                for e in s.round1
+        ]
     end
     n = min(length(s.round1), length(s.round2))
-    return [(; expert=s.round2[i].expert, round1_low=s.round1[i].low,
-             round1_best=s.round1[i].best, round1_high=s.round1[i].high,
-             round2_low=s.round2[i].low, round2_best=s.round2[i].best,
-             round2_high=s.round2[i].high) for i in 1:n]
+    return [
+        (;
+            expert = s.round2[i].expert, round1_low = s.round1[i].low,
+            round1_best = s.round1[i].best, round1_high = s.round1[i].high,
+            round2_low = s.round2[i].low, round2_best = s.round2[i].best,
+            round2_high = s.round2[i].high,
+        ) for i in 1:n
+    ]
 end
 
 Tables.istable(::Type{AHPResult}) = true
 Tables.rowaccess(::Type{AHPResult}) = true
 function Tables.rows(r::AHPResult)
-    return [(; criterion=r.criteria[i], weight=r.weights[i]) for i in eachindex(r.criteria)]
+    return [(; criterion = r.criteria[i], weight = r.weights[i]) for i in eachindex(r.criteria)]
 end
 
 Tables.istable(::Type{AHPGroupResult}) = true
 Tables.rowaccess(::Type{AHPGroupResult}) = true
 function Tables.rows(r::AHPGroupResult)
-    return [(; criterion=r.criteria[i], weight=r.weights[i]) for i in eachindex(r.criteria)]
+    return [(; criterion = r.criteria[i], weight = r.weights[i]) for i in eachindex(r.criteria)]
 end
 
 Tables.istable(::Type{MCDAWeightResult}) = true
 Tables.rowaccess(::Type{MCDAWeightResult}) = true
 function Tables.rows(r::MCDAWeightResult)
-    return [(; criterion=r.criteria[i], weight=r.weights[i], raw_input=r.raw_inputs[i],
-             rank=r.ranks[i]) for i in eachindex(r.criteria)]
+    return [
+        (;
+            criterion = r.criteria[i], weight = r.weights[i], raw_input = r.raw_inputs[i],
+            rank = r.ranks[i],
+        ) for i in eachindex(r.criteria)
+    ]
 end
 
 Tables.istable(::Type{ExpertDisagreementMatrix}) = true
@@ -317,9 +361,13 @@ function Tables.rows(dm::ExpertDisagreementMatrix)
     out = NamedTuple[]
     sizehint!(out, E * E)
     for i in 1:E, j in 1:E
-        push!(out,
-              (; expert_i=dm.expert_names[i], expert_j=dm.expert_names[j],
-               metric=dm.metric, divergence=dm.matrix[i, j]))
+        push!(
+            out,
+            (;
+                expert_i = dm.expert_names[i], expert_j = dm.expert_names[j],
+                metric = dm.metric, divergence = dm.matrix[i, j],
+            )
+        )
     end
     return out
 end
@@ -330,14 +378,20 @@ function Tables.rows(ecpt::ElicitedCPT)
     K = length(ecpt.parent_names)
     C = length(ecpt.child_states)
     p_dims = Tuple(length(ps) for ps in ecpt.parent_states)
-    col_names = Tuple(vcat(ecpt.parent_names,
-                           Symbol[Symbol(:p_, s) for s in ecpt.child_states]))
+    col_names = Tuple(
+        vcat(
+            ecpt.parent_names,
+            Symbol[Symbol(:p_, s) for s in ecpt.child_states]
+        )
+    )
     rows = NamedTuple[]
     sizehint!(rows, prod(p_dims))
     for idx in CartesianIndices(p_dims)
         s = Tuple(idx)
-        vals = vcat(Any[ecpt.parent_states[j][s[j]] for j in 1:K],
-                    Any[ecpt.table[idx, c] for c in 1:C])
+        vals = vcat(
+            Any[ecpt.parent_states[j][s[j]] for j in 1:K],
+            Any[ecpt.table[idx, c] for c in 1:C]
+        )
         push!(rows, NamedTuple{col_names}(Tuple(vals)))
     end
     return rows
@@ -346,29 +400,39 @@ end
 Tables.istable(::Type{ElicitationProtocolCard}) = true
 Tables.rowaccess(::Type{ElicitationProtocolCard}) = true
 function Tables.rows(c::ElicitationProtocolCard)
-    return [(; study_name=c.study_name, protocol=c.protocol,
-             n_targets=length(c.target_variables), n_experts=length(c.experts),
-             n_rounds=c.n_rounds, n_seed_questions=c.n_seed_questions,
-             aggregation_method=c.aggregation_method, facilitator=c.facilitator,
-             notes=c.notes)]
+    return [
+        (;
+            study_name = c.study_name, protocol = c.protocol,
+            n_targets = length(c.target_variables), n_experts = length(c.experts),
+            n_rounds = c.n_rounds, n_seed_questions = c.n_seed_questions,
+            aggregation_method = c.aggregation_method, facilitator = c.facilitator,
+            notes = c.notes,
+        ),
+    ]
 end
 
 Tables.istable(::Type{ElicitationWorkshop}) = true
 Tables.rowaccess(::Type{ElicitationWorkshop}) = true
 function Tables.rows(ws::ElicitationWorkshop)
-    q_map = Dict{Symbol,ElicitationQuestion}(q.id => q for q in ws.questions)
-    alias_map = Dict{Symbol,String}(e.id => (e.alias === nothing ? String(e.id) : e.alias)
-                                    for e in ws.experts)
+    q_map = Dict{Symbol, ElicitationQuestion}(q.id => q for q in ws.questions)
+    alias_map = Dict{Symbol, String}(
+        e.id => (e.alias === nothing ? String(e.id) : e.alias)
+            for e in ws.experts
+    )
     out = NamedTuple[]
     sizehint!(out, length(ws.responses))
     for r in ws.responses
         q = q_map[r.variable]
-        push!(out,
-              (; expert=r.expert, alias=get(alias_map, r.expert, String(r.expert)),
-               question_id=r.variable, prompt=q.prompt, units=q.units, is_seed=q.is_seed,
-               realization=q.realization, round=r.round, low=r.low, best=r.best,
-               high=r.high, confidence=r.confidence, lower=r.lower, upper=r.upper,
-               rationale=get(ws.rationales, (r.expert, r.variable, r.round), "")))
+        push!(
+            out,
+            (;
+                expert = r.expert, alias = get(alias_map, r.expert, String(r.expert)),
+                question_id = r.variable, prompt = q.prompt, units = q.units, is_seed = q.is_seed,
+                realization = q.realization, round = r.round, low = r.low, best = r.best,
+                high = r.high, confidence = r.confidence, lower = r.lower, upper = r.upper,
+                rationale = get(ws.rationales, (r.expert, r.variable, r.round), ""),
+            )
+        )
     end
     return out
 end
@@ -376,26 +440,34 @@ end
 Tables.istable(::Type{WorkshopFeedbackReport}) = true
 Tables.rowaccess(::Type{WorkshopFeedbackReport}) = true
 function Tables.rows(rep::WorkshopFeedbackReport)
-    return [(; question_id=rep.question_id, round=rep.round, label=rep.labels[i],
-             low=rep.estimates[i].low, best=rep.estimates[i].best,
-             high=rep.estimates[i].high,
-             width=rep.estimates[i].high - rep.estimates[i].low,
-             original_confidence=rep.estimates[i].original_confidence,
-             is_outlier=rep.outlier_flags[i], rationale=rep.rationales[i])
-            for i in eachindex(rep.estimates)]
+    return [
+        (;
+            question_id = rep.question_id, round = rep.round, label = rep.labels[i],
+            low = rep.estimates[i].low, best = rep.estimates[i].best,
+            high = rep.estimates[i].high,
+            width = rep.estimates[i].high - rep.estimates[i].low,
+            original_confidence = rep.estimates[i].original_confidence,
+            is_outlier = rep.outlier_flags[i], rationale = rep.rationales[i],
+        )
+            for i in eachindex(rep.estimates)
+    ]
 end
 
 Tables.istable(::Type{IDEAScorecard}) = true
 Tables.rowaccess(::Type{IDEAScorecard}) = true
 function Tables.rows(sc::IDEAScorecard)
-    return [(; expert=es.expert, n_seeds=es.n_seeds,
-             empirical_coverage=es.empirical_coverage,
-             calibration_bias=es.calibration_bias,
-             mean_interval_score=es.mean_interval_score,
-             mean_abs_error=es.mean_abs_error, cooke_calibration=es.cooke_calibration,
-             cooke_information=es.cooke_information,
-             performance_weight=es.performance_weight, equal_weight=es.equal_weight)
-            for es in sc.expert_scores]
+    return [
+        (;
+            expert = es.expert, n_seeds = es.n_seeds,
+            empirical_coverage = es.empirical_coverage,
+            calibration_bias = es.calibration_bias,
+            mean_interval_score = es.mean_interval_score,
+            mean_abs_error = es.mean_abs_error, cooke_calibration = es.cooke_calibration,
+            cooke_information = es.cooke_information,
+            performance_weight = es.performance_weight, equal_weight = es.equal_weight,
+        )
+            for es in sc.expert_scores
+    ]
 end
 
 Tables.istable(::Type{MCModel}) = true
@@ -421,16 +493,24 @@ end
 Tables.istable(::Type{MCSummary}) = true
 Tables.rowaccess(::Type{MCSummary}) = true
 function Tables.rows(s::MCSummary)
-    return [(; name=s.name, stat=s.stat_names[i], median=s.median[i], mean=s.mean[i],
-             lower=s.lower[i], upper=s.upper[i]) for i in eachindex(s.stat_names)]
+    return [
+        (;
+            name = s.name, stat = s.stat_names[i], median = s.median[i], mean = s.mean[i],
+            lower = s.lower[i], upper = s.upper[i],
+        ) for i in eachindex(s.stat_names)
+    ]
 end
 
 Tables.istable(::Type{TornadoResult}) = true
 Tables.rowaccess(::Type{TornadoResult}) = true
 function Tables.rows(t::TornadoResult)
-    return [(; output=t.output, input=t.inputs[i], method=t.method, median=t.median[i],
-             mean=t.mean[i], lower=t.lower[i], upper=t.upper[i])
-            for i in eachindex(t.inputs)]
+    return [
+        (;
+            output = t.output, input = t.inputs[i], method = t.method, median = t.median[i],
+            mean = t.mean[i], lower = t.lower[i], upper = t.upper[i],
+        )
+            for i in eachindex(t.inputs)
+    ]
 end
 
 Tables.istable(::Type{TornadoUncertaintyResult}) = true
@@ -439,9 +519,13 @@ function Tables.rows(t::TornadoUncertaintyResult)
     out = NamedTuple[]
     sizehint!(out, length(t.inputs) * length(t.stat_names))
     for i in eachindex(t.inputs), j in eachindex(t.stat_names)
-        push!(out,
-              (; output=t.output, input=t.inputs[i], stat=t.stat_names[j], method=t.method,
-               correlation=t.correlations[i, j]))
+        push!(
+            out,
+            (;
+                output = t.output, input = t.inputs[i], stat = t.stat_names[j], method = t.method,
+                correlation = t.correlations[i, j],
+            )
+        )
     end
     return out
 end
@@ -450,7 +534,7 @@ end
 # 4. Plain-Text Base.show Formatting (no emojis, <= 80 columns)
 # ==============================================================================
 
-function _fmt_num(x::Real; digits::Int=4)
+function _fmt_num(x::Real; digits::Int = 4)
     isnan(x) && return "NaN"
     isinf(x) && return x > 0 ? "Inf" : "-Inf"
     return string(round(Float64(x); digits))
@@ -482,123 +566,169 @@ function _print_table(io::IO, headers::Vector{String}, rows::Vector{Vector{Strin
 end
 
 function Base.show(io::IO, ::MIME"text/plain", f::FittedElicitation)
-    println(io, "FittedElicitation(:", f.family, ", expert=:", f.expert, ", variable=:",
-            f.variable, ")")
-    print(io, "  dist = ", f.distribution, ", SSQ = ", _fmt_num(f.ssq; digits=6))
+    println(
+        io, "FittedElicitation(:", f.family, ", expert=:", f.expert, ", variable=:",
+        f.variable, ")"
+    )
+    print(io, "  dist = ", f.distribution, ", SSQ = ", _fmt_num(f.ssq; digits = 6))
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", r::CookeResult)
     mode = r.item_weights ? "item-weighted" : "global-weighted"
-    println(io, "CookeResult (", length(r.experts), " experts, ", length(r.seed_names),
-            " seeds, ", length(r.target_names), " targets; ", mode, ", alpha*=",
-            _fmt_num(r.alpha_star; digits=4), ")")
-    println(io, "  PW-DM: cal=", _fmt_num(r.dm_calibration), ", info=",
-            _fmt_num(r.dm_information_seed), ", combined=",
-            _fmt_num(r.dm_combined_score))
-    println(io, "  EW-DM: cal=", _fmt_num(r.ew_calibration), ", info=",
-            _fmt_num(r.ew_information_seed), ", combined=",
-            _fmt_num(r.ew_combined_score))
-    rows = [[String(r.experts[i]), _fmt_num(r.calibration[i]),
-             _fmt_num(r.information_seed[i]), _fmt_num(r.global_weights[i])]
-            for i in eachindex(r.experts)]
+    println(
+        io, "CookeResult (", length(r.experts), " experts, ", length(r.seed_names),
+        " seeds, ", length(r.target_names), " targets; ", mode, ", alpha*=",
+        _fmt_num(r.alpha_star; digits = 4), ")"
+    )
+    println(
+        io, "  PW-DM: cal=", _fmt_num(r.dm_calibration), ", info=",
+        _fmt_num(r.dm_information_seed), ", combined=",
+        _fmt_num(r.dm_combined_score)
+    )
+    println(
+        io, "  EW-DM: cal=", _fmt_num(r.ew_calibration), ", info=",
+        _fmt_num(r.ew_information_seed), ", combined=",
+        _fmt_num(r.ew_combined_score)
+    )
+    rows = [
+        [
+            String(r.experts[i]), _fmt_num(r.calibration[i]),
+            _fmt_num(r.information_seed[i]), _fmt_num(r.global_weights[i]),
+        ]
+            for i in eachindex(r.experts)
+    ]
     _print_table(io, ["expert", "cal", "info_seed", "weight"], rows)
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", cv::CookeCrossValidation)
-    println(io, "CookeCrossValidation (", length(cv.seed_names),
-            " leave-one-seed-out folds)")
-    println(io, "  PW-DM OOS: cal=", _fmt_num(cv.pw_oos_calibration), ", info=",
-            _fmt_num(cv.pw_oos_information), ", combined=",
-            _fmt_num(cv.pw_oos_combined))
-    print(io, "  EW-DM OOS: cal=", _fmt_num(cv.ew_oos_calibration), ", info=",
-          _fmt_num(cv.ew_oos_information), ", combined=", _fmt_num(cv.ew_oos_combined))
+    println(
+        io, "CookeCrossValidation (", length(cv.seed_names),
+        " leave-one-seed-out folds)"
+    )
+    println(
+        io, "  PW-DM OOS: cal=", _fmt_num(cv.pw_oos_calibration), ", info=",
+        _fmt_num(cv.pw_oos_information), ", combined=",
+        _fmt_num(cv.pw_oos_combined)
+    )
+    print(
+        io, "  EW-DM OOS: cal=", _fmt_num(cv.ew_oos_calibration), ", info=",
+        _fmt_num(cv.ew_oos_information), ", combined=", _fmt_num(cv.ew_oos_combined)
+    )
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", p::LinearPool)
     vd = variance_decomposition(p)
-    print(io, "LinearPool (", length(p.components), " experts; mean=",
-          _fmt_num(vd.mean), ", sd=", _fmt_num(sqrt(vd.total)), ", between_frac=",
-          _fmt_num(vd.disagreement_fraction; digits=3), ")")
+    print(
+        io, "LinearPool (", length(p.components), " experts; mean=",
+        _fmt_num(vd.mean), ", sd=", _fmt_num(sqrt(vd.total)), ", between_frac=",
+        _fmt_num(vd.disagreement_fraction; digits = 3), ")"
+    )
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", p::LogarithmicPool)
     exact = p.closed_form === nothing ? "quadrature" : "closed-form"
-    print(io, "LogarithmicPool (", length(p.components), " experts, ", exact, "; mean=",
-          _fmt_num(Statistics.mean(p)), ", sd=", _fmt_num(sqrt(Statistics.var(p))), ")")
+    print(
+        io, "LogarithmicPool (", length(p.components), " experts, ", exact, "; mean=",
+        _fmt_num(Statistics.mean(p)), ", sd=", _fmt_num(sqrt(Statistics.var(p))), ")"
+    )
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", p::MedianPool)
-    print(io, "MedianPool (", length(p.components), " experts; mean=",
-          _fmt_num(Statistics.mean(p)), ", sd=", _fmt_num(sqrt(Statistics.var(p))), ")")
+    print(
+        io, "MedianPool (", length(p.components), " experts; mean=",
+        _fmt_num(Statistics.mean(p)), ", sd=", _fmt_num(sqrt(Statistics.var(p))), ")"
+    )
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", ecpt::ElicitedCPT)
-    print(io, "ElicitedCPT(:", ecpt.child_name, " | ",
-          join(string.(ecpt.parent_names), ", "),
-          "; method=:", ecpt.method, ", size=", size(ecpt.table), ")")
+    print(
+        io, "ElicitedCPT(:", ecpt.child_name, " | ",
+        join(string.(ecpt.parent_names), ", "),
+        "; method=:", ecpt.method, ", size=", size(ecpt.table), ")"
+    )
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", r::AHPResult)
-    println(io, "AHPResult (", length(r.criteria), " criteria, method=:", r.method,
-            ", lambda_max=", _fmt_num(r.lambda_max), ", CR=", _fmt_num(r.cr),
-            ", consistent=", r.is_consistent, ")")
+    println(
+        io, "AHPResult (", length(r.criteria), " criteria, method=:", r.method,
+        ", lambda_max=", _fmt_num(r.lambda_max), ", CR=", _fmt_num(r.cr),
+        ", consistent=", r.is_consistent, ")"
+    )
     rows = [[String(r.criteria[i]), _fmt_num(r.weights[i])] for i in eachindex(r.criteria)]
     _print_table(io, ["criterion", "weight"], rows)
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", r::AHPGroupResult)
-    println(io, "AHPGroupResult (", length(r.criteria), " criteria, ",
-            length(r.individual_results), " experts, agg=:", r.aggregation, ", method=:",
-            r.method, ", CR=", _fmt_num(r.cr), ", consistent=", r.is_consistent, ")")
+    println(
+        io, "AHPGroupResult (", length(r.criteria), " criteria, ",
+        length(r.individual_results), " experts, agg=:", r.aggregation, ", method=:",
+        r.method, ", CR=", _fmt_num(r.cr), ", consistent=", r.is_consistent, ")"
+    )
     rows = [[String(r.criteria[i]), _fmt_num(r.weights[i])] for i in eachindex(r.criteria)]
     _print_table(io, ["criterion", "weight"], rows)
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", r::MCDAWeightResult)
-    println(io, "MCDAWeightResult (", length(r.criteria), " criteria, method=:", r.method,
-            ", rank_consistent=", r.rank_consistent, ")")
-    rows = [[String(r.criteria[i]), _fmt_num(r.weights[i]),
-             _fmt_num(r.raw_inputs[i]; digits=2),
-             _fmt_num(r.ranks[i]; digits=1)] for i in eachindex(r.criteria)]
+    println(
+        io, "MCDAWeightResult (", length(r.criteria), " criteria, method=:", r.method,
+        ", rank_consistent=", r.rank_consistent, ")"
+    )
+    rows = [
+        [
+            String(r.criteria[i]), _fmt_num(r.weights[i]),
+            _fmt_num(r.raw_inputs[i]; digits = 2),
+            _fmt_num(r.ranks[i]; digits = 1),
+        ] for i in eachindex(r.criteria)
+    ]
     _print_table(io, ["criterion", "weight", "input", "rank"], rows)
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", s::IDEASummary)
     n_r = s.round2 === nothing ? 1 : 2
-    println(io, "IDEASummary(:", s.variable, ", ", length(s.round1), " experts, ", n_r,
-            " round(s), target=", Int(round(100 * s.target_confidence)), "%, scale=:",
-            s.scale, ")")
-    print(io, "  group estimate: [", _fmt_num(s.group_low), ", ", _fmt_num(s.group_best),
-          ", ", _fmt_num(s.group_high), "]")
+    println(
+        io, "IDEASummary(:", s.variable, ", ", length(s.round1), " experts, ", n_r,
+        " round(s), target=", Int(round(100 * s.target_confidence)), "%, scale=:",
+        s.scale, ")"
+    )
+    print(
+        io, "  group estimate: [", _fmt_num(s.group_low), ", ", _fmt_num(s.group_best),
+        ", ", _fmt_num(s.group_high), "]"
+    )
     if s.spread_reduction !== nothing
-        print(io, ", R1->R2 spread reduction=",
-              _fmt_num(100 * s.spread_reduction; digits=1), "%")
+        print(
+            io, ", R1->R2 spread reduction=",
+            _fmt_num(100 * s.spread_reduction; digits = 1), "%"
+        )
     end
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", c::ElicitationProtocolCard)
-    print(io, "ElicitationProtocolCard(:", c.study_name, ", protocol=:", c.protocol, ", ",
-          length(c.experts), " experts, ", length(c.target_variables), " target(s), ",
-          c.n_seed_questions, " seed(s), ", c.n_rounds, " round(s))")
+    print(
+        io, "ElicitationProtocolCard(:", c.study_name, ", protocol=:", c.protocol, ", ",
+        length(c.experts), " experts, ", length(c.target_variables), " target(s), ",
+        c.n_seed_questions, " seed(s), ", c.n_rounds, " round(s))"
+    )
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", q::ElicitationQuestion)
     kind = q.is_seed ? "seed" : "target"
-    print(io, "ElicitationQuestion(:", q.id, ", ", kind, ", bounds=[", _fmt_num(q.lower),
-          ", ", _fmt_num(q.upper), "], target=",
-          Int(round(100.0 * q.target_confidence)), "%, scale=:", q.scale)
+    print(
+        io, "ElicitationQuestion(:", q.id, ", ", kind, ", bounds=[", _fmt_num(q.lower),
+        ", ", _fmt_num(q.upper), "], target=",
+        Int(round(100.0 * q.target_confidence)), "%, scale=:", q.scale
+    )
     if q.realization !== nothing
         print(io, ", realization=", _fmt_num(q.realization))
     end
@@ -621,54 +751,76 @@ end
 function Base.show(io::IO, ::MIME"text/plain", ws::ElicitationWorkshop)
     n_seed = count(q -> q.is_seed, ws.questions)
     n_tgt = length(ws.questions) - n_seed
-    print(io, "ElicitationWorkshop(\"", ws.title, "\", protocol=:", ws.protocol, ", ",
-          length(ws.questions), " question(s) [", n_seed, " seed, ", n_tgt, " target], ",
-          length(ws.experts), " expert(s), ", length(ws.responses), " response(s))")
+    print(
+        io, "ElicitationWorkshop(\"", ws.title, "\", protocol=:", ws.protocol, ", ",
+        length(ws.questions), " question(s) [", n_seed, " seed, ", n_tgt, " target], ",
+        length(ws.experts), " expert(s), ", length(ws.responses), " response(s))"
+    )
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", rep::WorkshopFeedbackReport)
     pct = Int(round(100.0 * rep.target_confidence))
-    println(io, "WorkshopFeedbackReport(:", rep.question_id, ", round=", rep.round, ", ",
-            length(rep.estimates), " experts, ", pct, "% CI, scale=:", rep.scale, ")")
-    println(io, "  mean=[", _fmt_num(rep.group_mean_low), ", ",
-            _fmt_num(rep.group_mean_best), ", ", _fmt_num(rep.group_mean_high),
-            "], median=[", _fmt_num(rep.group_median_low), ", ",
-            _fmt_num(rep.group_median_best), ", ", _fmt_num(rep.group_median_high), "]")
-    print(io, "  best_sd=", _fmt_num(rep.best_sd), ", mean_width=",
-          _fmt_num(rep.mean_width), ", outliers=", count(identity, rep.outlier_flags))
+    println(
+        io, "WorkshopFeedbackReport(:", rep.question_id, ", round=", rep.round, ", ",
+        length(rep.estimates), " experts, ", pct, "% CI, scale=:", rep.scale, ")"
+    )
+    println(
+        io, "  mean=[", _fmt_num(rep.group_mean_low), ", ",
+        _fmt_num(rep.group_mean_best), ", ", _fmt_num(rep.group_mean_high),
+        "], median=[", _fmt_num(rep.group_median_low), ", ",
+        _fmt_num(rep.group_median_best), ", ", _fmt_num(rep.group_median_high), "]"
+    )
+    print(
+        io, "  best_sd=", _fmt_num(rep.best_sd), ", mean_width=",
+        _fmt_num(rep.mean_width), ", outliers=", count(identity, rep.outlier_flags)
+    )
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", es::ExpertIDEAScore)
-    print(io, "ExpertIDEAScore(:", es.expert, ", cov=",
-          _fmt_num(100.0 * es.empirical_coverage; digits=1), "%, winkler=",
-          _fmt_num(es.mean_interval_score), ", cal=", _fmt_num(es.cooke_calibration),
-          ", weight=", _fmt_num(es.performance_weight), ")")
+    print(
+        io, "ExpertIDEAScore(:", es.expert, ", cov=",
+        _fmt_num(100.0 * es.empirical_coverage; digits = 1), "%, winkler=",
+        _fmt_num(es.mean_interval_score), ", cal=", _fmt_num(es.cooke_calibration),
+        ", weight=", _fmt_num(es.performance_weight), ")"
+    )
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", tc::IDEATargetComparison)
-    println(io, "IDEATargetComparison(:", tc.question_id, ", family=:",
-            tc.distribution_family, ", target=", Int(round(100.0 * tc.target_confidence)),
-            "%)")
-    println(io, "  equal_mean=[", _fmt_num(tc.equal_mean_low), ", ",
-            _fmt_num(tc.equal_mean_best), ", ", _fmt_num(tc.equal_mean_high),
-            "], median=[", _fmt_num(tc.median_low), ", ", _fmt_num(tc.median_best), ", ",
-            _fmt_num(tc.median_high), "]")
-    print(io, "  perf_weighted=[", _fmt_num(tc.perf_weighted_low), ", ",
-          _fmt_num(tc.perf_weighted_best), ", ", _fmt_num(tc.perf_weighted_high), "]")
+    println(
+        io, "IDEATargetComparison(:", tc.question_id, ", family=:",
+        tc.distribution_family, ", target=", Int(round(100.0 * tc.target_confidence)),
+        "%)"
+    )
+    println(
+        io, "  equal_mean=[", _fmt_num(tc.equal_mean_low), ", ",
+        _fmt_num(tc.equal_mean_best), ", ", _fmt_num(tc.equal_mean_high),
+        "], median=[", _fmt_num(tc.median_low), ", ", _fmt_num(tc.median_best), ", ",
+        _fmt_num(tc.median_high), "]"
+    )
+    print(
+        io, "  perf_weighted=[", _fmt_num(tc.perf_weighted_low), ", ",
+        _fmt_num(tc.perf_weighted_best), ", ", _fmt_num(tc.perf_weighted_high), "]"
+    )
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", sc::IDEAScorecard)
-    println(io, "IDEAScorecard(\"", sc.workshop_title, "\", ", length(sc.expert_scores),
-            " experts, ", sc.n_seeds, " seed(s), ", sc.n_targets, " target(s), family=:",
-            sc.distribution_family, ")")
-    rows = [[String(es.expert), _fmt_num(es.empirical_coverage; digits=3),
-             _fmt_num(es.mean_interval_score; digits=3),
-             _fmt_num(es.cooke_calibration; digits=4),
-             _fmt_num(es.performance_weight; digits=4)] for es in sc.expert_scores]
+    println(
+        io, "IDEAScorecard(\"", sc.workshop_title, "\", ", length(sc.expert_scores),
+        " experts, ", sc.n_seeds, " seed(s), ", sc.n_targets, " target(s), family=:",
+        sc.distribution_family, ")"
+    )
+    rows = [
+        [
+            String(es.expert), _fmt_num(es.empirical_coverage; digits = 3),
+            _fmt_num(es.mean_interval_score; digits = 3),
+            _fmt_num(es.cooke_calibration; digits = 4),
+            _fmt_num(es.performance_weight; digits = 4),
+        ] for es in sc.expert_scores
+    ]
     _print_table(io, ["expert", "cov", "winkler", "cal", "weight"], rows)
     return nothing
 end
@@ -676,44 +828,64 @@ end
 function Base.show(io::IO, ::MIME"text/plain", n::MCNode)
     nsv, nsu, nv = size(n.data)
     vals = Float64.(vec(n.data))
-    print(io, "MCNode{", eltype(n), "}(:", n.type, ", dims=(", nsv, ", ", nsu, ", ", nv,
-          "); mean=", _fmt_num(mean(vals)), ", median=", _fmt_num(median(vals)),
-          ", range=[",
-          _fmt_num(minimum(vals)), ", ", _fmt_num(maximum(vals)), "])")
+    print(
+        io, "MCNode{", eltype(n), "}(:", n.type, ", dims=(", nsv, ", ", nsu, ", ", nv,
+        "); mean=", _fmt_num(mean(vals)), ", median=", _fmt_num(median(vals)),
+        ", range=[",
+        _fmt_num(minimum(vals)), ", ", _fmt_num(maximum(vals)), "])"
+    )
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", m::MCModel)
-    println(io, "MCModel (", length(m.names), " nodes; ndvar=", m.nsv, ", ndunc=", m.nsu,
-            ")")
+    println(
+        io, "MCModel (", length(m.names), " nodes; ndvar=", m.nsv, ", ndunc=", m.nsu,
+        ")"
+    )
     rows = Vector{String}[]
     for i in eachindex(m.names)
         nd = m.nodes[i]
         vals = Float64.(vec(nd.data))
-        push!(rows,
-              [String(m.names[i]), String(nd.type), string(size(nd.data)),
-               _fmt_num(mean(vals)), _fmt_num(median(vals))])
+        push!(
+            rows,
+            [
+                String(m.names[i]), String(nd.type), string(size(nd.data)),
+                _fmt_num(mean(vals)), _fmt_num(median(vals)),
+            ]
+        )
     end
     _print_table(io, ["node", "type", "dims", "mean", "median"], rows)
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", s::MCSummary)
-    println(io, "MCSummary(:", s.name, ", type=:", s.type, ", dims=(", s.nsv, ", ", s.nsu,
-            ", ", s.nvariates, "), lim=[", _fmt_num(s.lim[1]; digits=3), ", ",
-            _fmt_num(s.lim[2]; digits=3), "])")
-    rows = [[String(s.stat_names[i]), _fmt_num(s.median[i]), _fmt_num(s.mean[i]),
-             _fmt_num(s.lower[i]), _fmt_num(s.upper[i])]
-            for i in eachindex(s.stat_names)]
+    println(
+        io, "MCSummary(:", s.name, ", type=:", s.type, ", dims=(", s.nsv, ", ", s.nsu,
+        ", ", s.nvariates, "), lim=[", _fmt_num(s.lim[1]; digits = 3), ", ",
+        _fmt_num(s.lim[2]; digits = 3), "])"
+    )
+    rows = [
+        [
+            String(s.stat_names[i]), _fmt_num(s.median[i]), _fmt_num(s.mean[i]),
+            _fmt_num(s.lower[i]), _fmt_num(s.upper[i]),
+        ]
+            for i in eachindex(s.stat_names)
+    ]
     _print_table(io, ["stat", "median", "mean", "lower", "upper"], rows)
     return nothing
 end
 
 function Base.show(io::IO, ::MIME"text/plain", t::TornadoResult)
-    println(io, "TornadoResult(output=:", t.output, ", method=:", t.method, ", lim=[",
-            _fmt_num(t.lim[1]; digits=3), ", ", _fmt_num(t.lim[2]; digits=3), "])")
-    rows = [[String(t.inputs[i]), _fmt_num(t.median[i]), _fmt_num(t.lower[i]),
-             _fmt_num(t.upper[i])] for i in eachindex(t.inputs)]
+    println(
+        io, "TornadoResult(output=:", t.output, ", method=:", t.method, ", lim=[",
+        _fmt_num(t.lim[1]; digits = 3), ", ", _fmt_num(t.lim[2]; digits = 3), "])"
+    )
+    rows = [
+        [
+            String(t.inputs[i]), _fmt_num(t.median[i]), _fmt_num(t.lower[i]),
+            _fmt_num(t.upper[i]),
+        ] for i in eachindex(t.inputs)
+    ]
     _print_table(io, ["input", "median", "lower", "upper"], rows)
     return nothing
 end
@@ -721,9 +893,13 @@ end
 function Base.show(io::IO, ::MIME"text/plain", t::TornadoUncertaintyResult)
     println(io, "TornadoUncertaintyResult(output=:", t.output, ", method=:", t.method, ")")
     headers = vcat(String["input"], String[String(s) for s in t.stat_names])
-    rows = [vcat(String[String(t.inputs[i])],
-                 String[_fmt_num(t.correlations[i, j]) for j in eachindex(t.stat_names)])
-            for i in eachindex(t.inputs)]
+    rows = [
+        vcat(
+            String[String(t.inputs[i])],
+            String[_fmt_num(t.correlations[i, j]) for j in eachindex(t.stat_names)]
+        )
+            for i in eachindex(t.inputs)
+    ]
     _print_table(io, headers, rows)
     return nothing
 end

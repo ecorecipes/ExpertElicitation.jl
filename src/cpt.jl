@@ -22,36 +22,46 @@ struct ElicitedCPT{N}
     child_states::Vector{Symbol}
     parent_names::Vector{Symbol}
     parent_states::Vector{Vector{Symbol}}
-    table::Array{Float64,N}
+    table::Array{Float64, N}
     method::Symbol
-    metadata::Dict{Symbol,Any}
+    metadata::Dict{Symbol, Any}
 
-    function ElicitedCPT(child_name::Symbol,
-                         child_states::AbstractVector{Symbol},
-                         parent_names::AbstractVector{Symbol},
-                         parent_states::AbstractVector{<:AbstractVector{Symbol}},
-                         table::Array{Float64,N},
-                         method::Symbol,
-                         metadata::AbstractDict=Dict{Symbol,Any}()) where {N}
+    function ElicitedCPT(
+            child_name::Symbol,
+            child_states::AbstractVector{Symbol},
+            parent_names::AbstractVector{Symbol},
+            parent_states::AbstractVector{<:AbstractVector{Symbol}},
+            table::Array{Float64, N},
+            method::Symbol,
+            metadata::AbstractDict = Dict{Symbol, Any}()
+        ) where {N}
         K = length(parent_names)
         length(parent_states) == K ||
             throw(ArgumentError("parent_names length ($K) must equal parent_states length ($(length(parent_states)))"))
         N == K + 1 ||
             throw(ArgumentError("table rank ($N) must equal number of parents + 1 ($(K + 1))"))
-        expected = Tuple(vcat(Int[length(ps) for ps in parent_states],
-                              length(child_states)))
+        expected = Tuple(
+            vcat(
+                Int[length(ps) for ps in parent_states],
+                length(child_states)
+            )
+        )
         size(table) == expected ||
             throw(ArgumentError("table size $(size(table)) does not match state counts $expected"))
-        meta = Dict{Symbol,Any}(Symbol(k) => v for (k, v) in pairs(metadata))
-        return new{N}(child_name, collect(Symbol, child_states),
-                      collect(Symbol, parent_names),
-                      Vector{Symbol}[collect(Symbol, ps) for ps in parent_states],
-                      copy(table), method, meta)
+        meta = Dict{Symbol, Any}(Symbol(k) => v for (k, v) in pairs(metadata))
+        return new{N}(
+            child_name, collect(Symbol, child_states),
+            collect(Symbol, parent_names),
+            Vector{Symbol}[collect(Symbol, ps) for ps in parent_states],
+            copy(table), method, meta
+        )
     end
 end
 
-function _validate_prob_vector(v::AbstractVector{<:Real}, label::AbstractString;
-                               atol::Float64=1e-6)
+function _validate_prob_vector(
+        v::AbstractVector{<:Real}, label::AbstractString;
+        atol::Float64 = 1.0e-6
+    )
     p = Float64[Float64(x) for x in v]
     isempty(p) && throw(ArgumentError("$label must be non-empty"))
     all(x -> isfinite(x) && x >= -atol, p) ||
@@ -86,7 +96,7 @@ function _parse_cain_parents(parent_states, parent_names)
             pstates[j] = Symbol[Symbol(s) for s in last(item)]
         else
             pnames[j] = parent_names === nothing ? Symbol(:parent_, j) :
-                        Symbol(parent_names[j])
+                Symbol(parent_names[j])
             pstates[j] = Symbol[Symbol(s) for s in item]
         end
         length(pstates[j]) >= 2 ||
@@ -98,8 +108,10 @@ function _parse_cain_parents(parent_states, parent_names)
     return pnames, pstates
 end
 
-function _parse_single_steps(single_steps, m_j::Int, p_best::Vector{Float64},
-                             p_name::Symbol)
+function _parse_single_steps(
+        single_steps, m_j::Int, p_best::Vector{Float64},
+        p_name::Symbol
+    )
     # Build full per-state anchor vectors anchors[s] = P(X | P_j = s, P_{-j} = 1) for s = 1:m_j
     C = length(p_best)
     anchors = Vector{Vector{Float64}}(undef, m_j)
@@ -108,8 +120,10 @@ function _parse_single_steps(single_steps, m_j::Int, p_best::Vector{Float64},
         size(single_steps) == (m_j - 1, C) ||
             throw(ArgumentError("single_step matrix for parent :$p_name must have size ($(m_j - 1), $C), got $(size(single_steps))"))
         for s in 2:m_j
-            anchors[s] = _validate_prob_vector(vec(single_steps[s - 1, :]),
-                                               "single_step[$p_name, state $s]")
+            anchors[s] = _validate_prob_vector(
+                vec(single_steps[s - 1, :]),
+                "single_step[$p_name, state $s]"
+            )
         end
     elseif single_steps isa AbstractVector{<:Real}
         # Single-parent-worst anchor vector supplied; linearly interpolate intermediate states
@@ -159,13 +173,15 @@ The resulting CPT reproduces `anchor_best`, `anchor_worst`, and every elicited s
 anchor **exactly**, preserves permutation symmetry across parents, and reduces to exact
 additive interpolation whenever single-parent worst shifts sum to `anchor_best - anchor_worst`.
 """
-function cain_cpt(parent_states::AbstractVector,
-                  child_states::AbstractVector,
-                  anchor_best::AbstractVector{<:Real},
-                  anchor_worst::AbstractVector{<:Real},
-                  single_step_interpolations::AbstractVector;
-                  parent_names::Union{Nothing,AbstractVector}=nothing,
-                  child_name::Union{Symbol,AbstractString}=:child)
+function cain_cpt(
+        parent_states::AbstractVector,
+        child_states::AbstractVector,
+        anchor_best::AbstractVector{<:Real},
+        anchor_worst::AbstractVector{<:Real},
+        single_step_interpolations::AbstractVector;
+        parent_names::Union{Nothing, AbstractVector} = nothing,
+        child_name::Union{Symbol, AbstractString} = :child
+    )
     pnames, pstates = _parse_cain_parents(parent_states, parent_names)
     K = length(pnames)
     cstates = Symbol[Symbol(s) for s in child_states]
@@ -183,8 +199,10 @@ function cain_cpt(parent_states::AbstractVector,
     ms = Int[length(ps) for ps in pstates]
     anchors = Vector{Vector{Vector{Float64}}}(undef, K)
     for j in 1:K
-        anchors[j] = _parse_single_steps(single_step_interpolations[j], ms[j], p_best,
-                                         pnames[j])
+        anchors[j] = _parse_single_steps(
+            single_step_interpolations[j], ms[j], p_best,
+            pnames[j]
+        )
     end
 
     # Single-parent worst drops d[j, c] = p_best[c] - anchors[j][m_j][c]
@@ -219,7 +237,7 @@ function cain_cpt(parent_states::AbstractVector,
                         sum_other_d += d_worst[j, c]
                         sum_other_delta += p_best[c] - anchors[j][s[j]][c]
                     end
-                    yk = if abs(sum_other_d) > 1e-14
+                    yk = if abs(sum_other_d) > 1.0e-14
                         ratio = sum_other_delta / sum_other_d
                         y_k_anchor - (y_k_anchor - p_worst[c]) * ratio
                     else
@@ -243,11 +261,13 @@ function cain_cpt(parent_states::AbstractVector,
 
     n_full = prod(ms)
     n_elicited = 2 + sum(ms .- 1)
-    meta = Dict{Symbol,Any}(:n_full_rows => n_full,
-                            :n_elicited_rows => n_elicited,
-                            :elicitation_reduction => 1.0 - n_elicited / n_full,
-                            :anchor_best => p_best,
-                            :anchor_worst => p_worst)
+    meta = Dict{Symbol, Any}(
+        :n_full_rows => n_full,
+        :n_elicited_rows => n_elicited,
+        :elicitation_reduction => 1.0 - n_elicited / n_full,
+        :anchor_best => p_best,
+        :anchor_worst => p_worst
+    )
     return ElicitedCPT(Symbol(child_name), cstates, pnames, pstates, table, :cain, meta)
 end
 
@@ -273,12 +293,14 @@ State index `1` denotes the absent/off state (`:absent`), and state index `2` de
 present/on state (`:present`). Because active causes act independently, the probability of
 absence factors as a product over active parents regardless of parent ordering.
 """
-function noisy_or_cpt(inhibitor_probs::AbstractVector{<:Real};
-                      leak::Real=0.0,
-                      parent_names::Union{Nothing,AbstractVector}=nothing,
-                      child_name::Union{Symbol,AbstractString}=:effect,
-                      parent_states::Union{Nothing,AbstractVector}=nothing,
-                      child_states::AbstractVector=[:absent, :present])
+function noisy_or_cpt(
+        inhibitor_probs::AbstractVector{<:Real};
+        leak::Real = 0.0,
+        parent_names::Union{Nothing, AbstractVector} = nothing,
+        child_name::Union{Symbol, AbstractString} = :effect,
+        parent_states::Union{Nothing, AbstractVector} = nothing,
+        child_states::AbstractVector = [:absent, :present]
+    )
     q = Float64[Float64(x) for x in inhibitor_probs]
     K = length(q)
     K >= 1 || throw(ArgumentError("inhibitor_probs must contain at least 1 parent"))
@@ -293,7 +315,7 @@ function noisy_or_cpt(inhibitor_probs::AbstractVector{<:Real};
     allunique(cstates) || throw(ArgumentError("child_states must be distinct"))
 
     pnames = parent_names === nothing ? Symbol[Symbol(:cause_, j) for j in 1:K] :
-             Symbol[Symbol(x) for x in parent_names]
+        Symbol[Symbol(x) for x in parent_names]
     length(pnames) == K ||
         throw(ArgumentError("parent_names length ($(length(pnames))) must equal $K"))
     allunique(pnames) || throw(ArgumentError("parent_names must be distinct"))
@@ -330,7 +352,7 @@ function noisy_or_cpt(inhibitor_probs::AbstractVector{<:Real};
         table[idx, 2] = 1.0 - p_absent
     end
 
-    meta = Dict{Symbol,Any}(:inhibitor_probs => q, :leak => lk)
+    meta = Dict{Symbol, Any}(:inhibitor_probs => q, :leak => lk)
     return ElicitedCPT(Symbol(child_name), cstates, pnames, pstates, table, :noisy_or, meta)
 end
 
@@ -356,25 +378,27 @@ P(X = c \\mid s) = F(c \\mid s) - F(c - 1 \\mid s).
 
 Reduces identically to [`noisy_or_cpt`](@ref) when `C = 2` and `m_j = 2`.
 """
-function noisy_max_cpt(parent_cpts::AbstractVector{<:AbstractMatrix{<:Real}};
-                       leak_dist::Union{Nothing,AbstractVector{<:Real}}=nothing,
-                       parent_names::Union{Nothing,AbstractVector}=nothing,
-                       child_name::Union{Symbol,AbstractString}=:effect,
-                       parent_states::Union{Nothing,AbstractVector}=nothing,
-                       child_states::Union{Nothing,AbstractVector}=nothing)
+function noisy_max_cpt(
+        parent_cpts::AbstractVector{<:AbstractMatrix{<:Real}};
+        leak_dist::Union{Nothing, AbstractVector{<:Real}} = nothing,
+        parent_names::Union{Nothing, AbstractVector} = nothing,
+        child_name::Union{Symbol, AbstractString} = :effect,
+        parent_states::Union{Nothing, AbstractVector} = nothing,
+        child_states::Union{Nothing, AbstractVector} = nothing
+    )
     K = length(parent_cpts)
     K >= 1 || throw(ArgumentError("parent_cpts must contain at least 1 parent matrix"))
     C = size(parent_cpts[1], 2)
     C >= 2 || throw(ArgumentError("child must have at least 2 states, got $C"))
 
     pnames = parent_names === nothing ? Symbol[Symbol(:cause_, j) for j in 1:K] :
-             Symbol[Symbol(x) for x in parent_names]
+        Symbol[Symbol(x) for x in parent_names]
     length(pnames) == K ||
         throw(ArgumentError("parent_names length ($(length(pnames))) must equal $K"))
     allunique(pnames) || throw(ArgumentError("parent_names must be distinct"))
 
     cstates = child_states === nothing ? _default_ranked_states(C) :
-              Symbol[Symbol(s) for s in child_states]
+        Symbol[Symbol(s) for s in child_states]
     length(cstates) == C ||
         throw(ArgumentError("child_states length ($(length(cstates))) must equal $C"))
     allunique(cstates) || throw(ArgumentError("child_states must be distinct"))
@@ -455,9 +479,11 @@ function noisy_max_cpt(parent_cpts::AbstractVector{<:AbstractMatrix{<:Real}};
         end
     end
 
-    meta = Dict{Symbol,Any}(:leak_dist => leak_p, :n_parents => K, :n_child_states => C)
-    return ElicitedCPT(Symbol(child_name), cstates, pnames, pstates, table, :noisy_max,
-                       meta)
+    meta = Dict{Symbol, Any}(:leak_dist => leak_p, :n_parents => K, :n_child_states => C)
+    return ElicitedCPT(
+        Symbol(child_name), cstates, pnames, pstates, table, :noisy_max,
+        meta
+    )
 end
 
 # ==============================================================================
@@ -466,8 +492,10 @@ end
 
 const _VALID_RANKED_FUNCTIONS = (:wmean, :wmin, :wmax, :mixminmax)
 
-function _ranked_mean(x::Vector{Float64}, w::Vector{Float64}, function_type::Symbol,
-                      w_min::Float64, w_max::Float64)
+function _ranked_mean(
+        x::Vector{Float64}, w::Vector{Float64}, function_type::Symbol,
+        w_min::Float64, w_max::Float64
+    )
     K = length(x)
     if function_type === :wmean
         return dot(w, x) / sum(w)
@@ -513,17 +541,19 @@ conditional probability table on `[0, 1]` using a truncated Normal distribution
 - Child state `c ∈ 1:C` receives the exact probability mass of `TNormal(μ, variance; 0, 1)`
   over `[(c - 1)/C, c/C]`.
 """
-function ranked_node_cpt(parent_weights::AbstractVector{<:Real},
-                         parent_n_states::AbstractVector{<:Integer},
-                         child_n_states::Integer;
-                         function_type::Symbol=:wmean,
-                         variance::Real=0.05,
-                         w_min::Real=1.0,
-                         w_max::Real=1.0,
-                         parent_names::Union{Nothing,AbstractVector}=nothing,
-                         child_name::Union{Symbol,AbstractString}=:child,
-                         parent_states::Union{Nothing,AbstractVector}=nothing,
-                         child_states::Union{Nothing,AbstractVector}=nothing)
+function ranked_node_cpt(
+        parent_weights::AbstractVector{<:Real},
+        parent_n_states::AbstractVector{<:Integer},
+        child_n_states::Integer;
+        function_type::Symbol = :wmean,
+        variance::Real = 0.05,
+        w_min::Real = 1.0,
+        w_max::Real = 1.0,
+        parent_names::Union{Nothing, AbstractVector} = nothing,
+        child_name::Union{Symbol, AbstractString} = :child,
+        parent_states::Union{Nothing, AbstractVector} = nothing,
+        child_states::Union{Nothing, AbstractVector} = nothing
+    )
     function_type in _VALID_RANKED_FUNCTIONS ||
         throw(ArgumentError("function_type must be one of $_VALID_RANKED_FUNCTIONS, got :$function_type"))
     w = Float64[Float64(x) for x in parent_weights]
@@ -547,13 +577,13 @@ function ranked_node_cpt(parent_weights::AbstractVector{<:Real},
         throw(ArgumentError("w_min and w_max must be finite, nonnegative, and not both zero"))
 
     pnames = parent_names === nothing ? Symbol[Symbol(:parent_, j) for j in 1:K] :
-             Symbol[Symbol(x) for x in parent_names]
+        Symbol[Symbol(x) for x in parent_names]
     length(pnames) == K ||
         throw(ArgumentError("parent_names length ($(length(pnames))) must equal $K"))
     allunique(pnames) || throw(ArgumentError("parent_names must be distinct"))
 
     cstates = child_states === nothing ? _default_ranked_states(C) :
-              Symbol[Symbol(s) for s in child_states]
+        Symbol[Symbol(s) for s in child_states]
     length(cstates) == C ||
         throw(ArgumentError("child_states length ($(length(cstates))) must equal $C"))
     allunique(cstates) || throw(ArgumentError("child_states must be distinct"))
@@ -589,9 +619,13 @@ function ranked_node_cpt(parent_weights::AbstractVector{<:Real},
         d_trunc = Distributions.truncated(Normal(mu, sigma), 0.0, 1.0)
         row_sum = 0.0
         for c in 1:C
-            p_c = max(0.0,
-                      Float64(Distributions.cdf(d_trunc, edges[c + 1]) -
-                              Distributions.cdf(d_trunc, edges[c])))
+            p_c = max(
+                0.0,
+                Float64(
+                    Distributions.cdf(d_trunc, edges[c + 1]) -
+                        Distributions.cdf(d_trunc, edges[c])
+                )
+            )
             table[idx, c] = p_c
             row_sum += p_c
         end
@@ -602,11 +636,15 @@ function ranked_node_cpt(parent_weights::AbstractVector{<:Real},
         end
     end
 
-    meta = Dict{Symbol,Any}(:function_type => function_type,
-                            :variance => vf,
-                            :parent_weights => w,
-                            :w_min => wmin,
-                            :w_max => wmax)
-    return ElicitedCPT(Symbol(child_name), cstates, pnames, pstates, table, :ranked_node,
-                       meta)
+    meta = Dict{Symbol, Any}(
+        :function_type => function_type,
+        :variance => vf,
+        :parent_weights => w,
+        :w_min => wmin,
+        :w_max => wmax
+    )
+    return ElicitedCPT(
+        Symbol(child_name), cstates, pnames, pstates, table, :ranked_node,
+        meta
+    )
 end

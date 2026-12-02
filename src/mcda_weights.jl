@@ -15,8 +15,10 @@
 Standard Saaty (1980) Random Index table for pairwise comparison matrices of dimension
 `n = 1:15`: `(0.0, 0.0, 0.58, 0.90, 1.12, 1.24, 1.32, 1.41, 1.45, 1.49, 1.51, 1.48, 1.56, 1.57, 1.59)`.
 """
-const SAATY_RI = (0.0, 0.0, 0.58, 0.90, 1.12, 1.24, 1.32, 1.41, 1.45, 1.49, 1.51, 1.48,
-                  1.56, 1.57, 1.59)
+const SAATY_RI = (
+    0.0, 0.0, 0.58, 0.9, 1.12, 1.24, 1.32, 1.41, 1.45, 1.49, 1.51, 1.48,
+    1.56, 1.57, 1.59,
+)
 
 """
     ALONSO_LAMATA_RI
@@ -24,10 +26,12 @@ const SAATY_RI = (0.0, 0.0, 0.58, 0.90, 1.12, 1.24, 1.32, 1.41, 1.45, 1.49, 1.51
 High-precision simulated Random Index table of Alonso & Lamata (2006) for `n = 1:15`
 (used as the default reference in R `ahpsurvey`): `(0.0, 0.0, 0.5247, 0.8816, 1.1086, ...)`.
 """
-const ALONSO_LAMATA_RI = (0.0, 0.0, 0.5247, 0.8816, 1.1086, 1.2479, 1.3417, 1.4057, 1.4499,
-                          1.4854, 1.5140, 1.5365, 1.5551, 1.5713, 1.5838)
+const ALONSO_LAMATA_RI = (
+    0.0, 0.0, 0.5247, 0.8816, 1.1086, 1.2479, 1.3417, 1.4057, 1.4499,
+    1.4854, 1.514, 1.5365, 1.5551, 1.5713, 1.5838,
+)
 
-function _lookup_ri(n::Int, ri::Union{Symbol,Real})
+function _lookup_ri(n::Int, ri::Union{Symbol, Real})
     n <= 2 && return 0.0
     if ri isa Real
         rf = Float64(ri)
@@ -38,7 +42,7 @@ function _lookup_ri(n::Int, ri::Union{Symbol,Real})
         return n <= length(SAATY_RI) ? SAATY_RI[n] : (1.7699 * n - 4.3513) / (n - 1)
     elseif ri === :alonso_lamata
         return n <= length(ALONSO_LAMATA_RI) ? ALONSO_LAMATA_RI[n] :
-               (1.7699 * n - 4.3513) / (n - 1)
+            (1.7699 * n - 4.3513) / (n - 1)
     else
         throw(ArgumentError("ri must be :saaty, :alonso_lamata, or a positive real number, got $ri"))
     end
@@ -87,9 +91,9 @@ struct AHPGroupResult
     method::Symbol
     expert_weights::Vector{Float64}
     individual_results::Vector{AHPResult}
-    aggregated_matrix::Union{Nothing,Matrix{Float64}}
-    lambda_max::Union{Nothing,Float64}
-    ci::Union{Nothing,Float64}
+    aggregated_matrix::Union{Nothing, Matrix{Float64}}
+    lambda_max::Union{Nothing, Float64}
+    ci::Union{Nothing, Float64}
     cr::Float64
     is_consistent::Bool
 end
@@ -102,18 +106,30 @@ function _validate_ahp_matrix(A::AbstractMatrix{<:Real}, reciprocal_atol::Float6
     for j in 1:n, i in 1:n
         v = M[i, j]
         (isfinite(v) && v > 0.0) ||
-            throw(AHPConsistencyError(Inf, 0.10,
-                                      "AHP matrix entry ($i, $j) = $v must be finite and strictly positive"))
+            throw(
+            AHPConsistencyError(
+                Inf, 0.1,
+                "AHP matrix entry ($i, $j) = $v must be finite and strictly positive"
+            )
+        )
     end
     for i in 1:n
         abs(M[i, i] - 1.0) <= reciprocal_atol ||
-            throw(AHPConsistencyError(Inf, 0.10,
-                                      "AHP diagonal entry ($i, $i) = $(M[i, i]) must equal 1.0"))
+            throw(
+            AHPConsistencyError(
+                Inf, 0.1,
+                "AHP diagonal entry ($i, $i) = $(M[i, i]) must equal 1.0"
+            )
+        )
         for j in (i + 1):n
             prod_ij = M[i, j] * M[j, i]
             abs(prod_ij - 1.0) <= reciprocal_atol ||
-                throw(AHPConsistencyError(Inf, 0.10,
-                                          "AHP reciprocity violated at ($i, $j): A[$i,$j]*A[$j,$i] = $prod_ij != 1"))
+                throw(
+                AHPConsistencyError(
+                    Inf, 0.1,
+                    "AHP reciprocity violated at ($i, $j): A[$i,$j]*A[$j,$i] = $prod_ij != 1"
+                )
+            )
         end
     end
     return M
@@ -155,13 +171,15 @@ diagnostics for a positive reciprocal pairwise comparison matrix `A` (`A[i, j] =
   ([`ALONSO_LAMATA_RI`](@ref)), or an explicit positive scalar.
 - `strict`: when `true`, throws [`AHPConsistencyError`](@ref) if `cr > max_cr`.
 """
-function ahp_weights(A::AbstractMatrix{<:Real};
-                     method::Symbol=:eigenvector,
-                     criteria::Union{Nothing,AbstractVector}=nothing,
-                     ri::Union{Symbol,Real}=:saaty,
-                     max_cr::Real=0.10,
-                     strict::Bool=false,
-                     reciprocal_atol::Real=1e-6)
+function ahp_weights(
+        A::AbstractMatrix{<:Real};
+        method::Symbol = :eigenvector,
+        criteria::Union{Nothing, AbstractVector} = nothing,
+        ri::Union{Symbol, Real} = :saaty,
+        max_cr::Real = 0.1,
+        strict::Bool = false,
+        reciprocal_atol::Real = 1.0e-6
+    )
     method in (:eigenvector, :geometric) ||
         throw(ArgumentError("method must be :eigenvector or :geometric, got :$method"))
     mcr = Float64(max_cr)
@@ -174,7 +192,7 @@ function ahp_weights(A::AbstractMatrix{<:Real};
     M = _validate_ahp_matrix(A, ratol)
     n = size(M, 1)
     crit = criteria === nothing ? Symbol[Symbol(:c, i) for i in 1:n] :
-           Symbol[Symbol(x) for x in criteria]
+        Symbol[Symbol(x) for x in criteria]
     length(crit) == n ||
         throw(ArgumentError("criteria length ($(length(crit))) must equal matrix dimension $n"))
     allunique(crit) || throw(ArgumentError("criteria labels must be distinct: $crit"))
@@ -186,8 +204,12 @@ function ahp_weights(A::AbstractMatrix{<:Real};
     cr = n <= 2 ? 0.0 : ci / ri_val
     ok = cr <= mcr
     if strict && !ok
-        throw(AHPConsistencyError(cr, mcr,
-                                  "AHP consistency ratio $(round(cr; digits=4)) exceeds threshold $mcr"))
+        throw(
+            AHPConsistencyError(
+                cr, mcr,
+                "AHP consistency ratio $(round(cr; digits = 4)) exceeds threshold $mcr"
+            )
+        )
     end
     return AHPResult(crit, w, method, lambda_max, ci, ri_val, cr, ok, mcr, M)
 end
@@ -207,23 +229,29 @@ Aggregate pairwise comparison matrices from a panel of `E` experts in AHP:
   extracts each expert's priority vector `w^(e)` via [`ahp_weights`](@ref) and aggregates
   via normalised weighted geometric mean `w_i ∝ ∏_e (w_i^(e))^{v_e}`.
 """
-function ahp_group_weights(matrices::AbstractVector{<:AbstractMatrix{<:Real}};
-                           aggregation::Symbol=:aij,
-                           method::Symbol=:eigenvector,
-                           expert_weights::Union{Nothing,AbstractVector{<:Real}}=nothing,
-                           criteria::Union{Nothing,AbstractVector}=nothing,
-                           ri::Union{Symbol,Real}=:saaty,
-                           max_cr::Real=0.10,
-                           strict::Bool=false,
-                           reciprocal_atol::Real=1e-6)
+function ahp_group_weights(
+        matrices::AbstractVector{<:AbstractMatrix{<:Real}};
+        aggregation::Symbol = :aij,
+        method::Symbol = :eigenvector,
+        expert_weights::Union{Nothing, AbstractVector{<:Real}} = nothing,
+        criteria::Union{Nothing, AbstractVector} = nothing,
+        ri::Union{Symbol, Real} = :saaty,
+        max_cr::Real = 0.1,
+        strict::Bool = false,
+        reciprocal_atol::Real = 1.0e-6
+    )
     E = length(matrices)
     E >= 1 || throw(ArgumentError("matrices must contain at least 1 AHP matrix"))
     aggregation in (:aij, :aip) ||
         throw(ArgumentError("aggregation must be :aij or :aip, got :$aggregation"))
     ew = _normalize_pool_weights(E, expert_weights)
 
-    indiv = AHPResult[ahp_weights(M; method, criteria, ri, max_cr, strict=false,
-                                  reciprocal_atol) for M in matrices]
+    indiv = AHPResult[
+        ahp_weights(
+            M; method, criteria, ri, max_cr, strict = false,
+            reciprocal_atol
+        ) for M in matrices
+    ]
     n = length(indiv[1].criteria)
     crit = indiv[1].criteria
     for r in indiv
@@ -240,11 +268,15 @@ function ahp_group_weights(matrices::AbstractVector{<:AbstractMatrix{<:Real}};
             end
             A_agg[i, j] = exp(acc)
         end
-        group_res = ahp_weights(A_agg; method, criteria=crit, ri, max_cr, strict,
-                                reciprocal_atol)
-        return AHPGroupResult(crit, group_res.weights, :aij, method, ew, indiv, A_agg,
-                              group_res.lambda_max, group_res.ci, group_res.cr,
-                              group_res.is_consistent)
+        group_res = ahp_weights(
+            A_agg; method, criteria = crit, ri, max_cr, strict,
+            reciprocal_atol
+        )
+        return AHPGroupResult(
+            crit, group_res.weights, :aij, method, ew, indiv, A_agg,
+            group_res.lambda_max, group_res.ci, group_res.cr,
+            group_res.is_consistent
+        )
     else
         # :aip - geometric mean of individual priority vectors
         w_raw = Vector{Float64}(undef, n)
@@ -259,11 +291,17 @@ function ahp_group_weights(matrices::AbstractVector{<:AbstractMatrix{<:Real}};
         max_indiv_cr = maximum(r.cr for r in indiv)
         ok = max_indiv_cr <= Float64(max_cr)
         if strict && !ok
-            throw(AHPConsistencyError(max_indiv_cr, Float64(max_cr),
-                                      "maximum individual AHP CR $(round(max_indiv_cr; digits=4)) exceeds threshold $max_cr"))
+            throw(
+                AHPConsistencyError(
+                    max_indiv_cr, Float64(max_cr),
+                    "maximum individual AHP CR $(round(max_indiv_cr; digits = 4)) exceeds threshold $max_cr"
+                )
+            )
         end
-        return AHPGroupResult(crit, w, :aip, method, ew, indiv, nothing, nothing, nothing,
-                              max_indiv_cr, ok)
+        return AHPGroupResult(
+            crit, w, :aip, method, ew, indiv, nothing, nothing, nothing,
+            max_indiv_cr, ok
+        )
     end
 end
 
@@ -291,12 +329,12 @@ end
 function _compute_ranks_desc(vals::Vector{Float64})
     # Assign average rank for ties (1 = largest value)
     n = length(vals)
-    perm = sortperm(vals; rev=true)
+    perm = sortperm(vals; rev = true)
     ranks = Vector{Float64}(undef, n)
     i = 1
     while i <= n
         j = i
-        while j < n && isapprox(vals[perm[j + 1]], vals[perm[i]]; atol=1e-12)
+        while j < n && isapprox(vals[perm[j + 1]], vals[perm[i]]; atol = 1.0e-12)
             j += 1
         end
         avg_r = 0.5 * (i + j)
@@ -320,7 +358,7 @@ function _parse_criteria_values(inputs, criteria)
     elseif inputs isa AbstractVector{<:Real}
         vals = Float64[Float64(x) for x in inputs]
         crit = criteria === nothing ? Symbol[Symbol(:c, i) for i in eachindex(vals)] :
-               Symbol[Symbol(x) for x in criteria]
+            Symbol[Symbol(x) for x in criteria]
         length(crit) == length(vals) ||
             throw(ArgumentError("criteria length ($(length(crit))) must equal input length ($(length(vals)))"))
         return crit, vals
@@ -345,9 +383,11 @@ pairs, or a `NamedTuple`. When `expected_order` (a vector of criterion symbols f
 to least important) is provided, `rank_consistent` checks whether the elicited swing scores
 are monotonically non-increasing along `expected_order`.
 """
-function swing_weights(scores;
-                       criteria::Union{Nothing,AbstractVector}=nothing,
-                       expected_order::Union{Nothing,AbstractVector}=nothing)
+function swing_weights(
+        scores;
+        criteria::Union{Nothing, AbstractVector} = nothing,
+        expected_order::Union{Nothing, AbstractVector} = nothing
+    )
     crit, vals = _parse_criteria_values(scores, criteria)
     isempty(vals) && throw(ArgumentError("scores must be non-empty"))
     allunique(crit) || throw(ArgumentError("criteria labels must be distinct: $crit"))
@@ -363,9 +403,9 @@ function swing_weights(scores;
         ord = Symbol[Symbol(x) for x in expected_order]
         length(ord) == length(crit) && Set(ord) == Set(crit) ||
             throw(ArgumentError("expected_order must be a permutation of criteria $crit"))
-        idx_map = Dict{Symbol,Int}(c => i for (i, c) in enumerate(crit))
+        idx_map = Dict{Symbol, Int}(c => i for (i, c) in enumerate(crit))
         for k in 1:(length(ord) - 1)
-            if vals[idx_map[ord[k]]] < vals[idx_map[ord[k + 1]]] - 1e-12
+            if vals[idx_map[ord[k]]] < vals[idx_map[ord[k + 1]]] - 1.0e-12
                 consistent = false
                 break
             end
@@ -387,7 +427,7 @@ function _roc_weights_from_ranks(ranks_in::Vector{Float64})
     i = 1
     while i <= K
         j = i
-        while j < K && isapprox(ranks_in[perm[j + 1]], ranks_in[perm[i]]; atol=1e-12)
+        while j < K && isapprox(ranks_in[perm[j + 1]], ranks_in[perm[i]]; atol = 1.0e-12)
             j += 1
         end
         avg_w = mean(roc[i:j])
@@ -416,9 +456,11 @@ Compute multi-criteria attribute weights via SMART, SMARTS, or SMARTER
   Calling `smart_weights(K; method=:smarter)` returns the canonical `K`-criterion ROC
   weights for ranks `1:K`.
 """
-function smart_weights(inputs;
-                       method::Symbol=:smart,
-                       criteria::Union{Nothing,AbstractVector}=nothing)
+function smart_weights(
+        inputs;
+        method::Symbol = :smart,
+        criteria::Union{Nothing, AbstractVector} = nothing
+    )
     method in (:smart, :smarts, :smarter) ||
         throw(ArgumentError("method must be :smart, :smarts, or :smarter, got :$method"))
     crit, vals = _parse_criteria_values(inputs, criteria)
@@ -443,14 +485,16 @@ function smart_weights(inputs;
     end
 end
 
-function smart_weights(K::Integer;
-                       method::Symbol=:smarter,
-                       criteria::Union{Nothing,AbstractVector}=nothing)
+function smart_weights(
+        K::Integer;
+        method::Symbol = :smarter,
+        criteria::Union{Nothing, AbstractVector} = nothing
+    )
     method === :smarter ||
         throw(ArgumentError("integer-count signature `smart_weights(K)` is only defined for method=:smarter, got :$method"))
     Ki = Int(K)
     Ki >= 1 || throw(ArgumentError("K must be >= 1, got $K"))
-    return smart_weights(collect(1:Ki); method=:smarter, criteria)
+    return smart_weights(collect(1:Ki); method = :smarter, criteria)
 end
 
 # ==============================================================================
@@ -477,18 +521,20 @@ struct ElicitationProtocolCard
     n_seed_questions::Int
     aggregation_method::Symbol
     notes::String
-    diagnostics::Dict{Symbol,Any}
+    diagnostics::Dict{Symbol, Any}
 
-    function ElicitationProtocolCard(; protocol::Union{Symbol,AbstractString},
-                                     study_name::Union{Symbol,AbstractString},
-                                     target_variables::AbstractVector,
-                                     experts::AbstractVector,
-                                     facilitator::AbstractString="",
-                                     n_rounds::Integer=1,
-                                     n_seed_questions::Integer=0,
-                                     aggregation_method::Union{Symbol,AbstractString}=:linear,
-                                     notes::AbstractString="",
-                                     diagnostics::AbstractDict=Dict{Symbol,Any}())
+    function ElicitationProtocolCard(;
+            protocol::Union{Symbol, AbstractString},
+            study_name::Union{Symbol, AbstractString},
+            target_variables::AbstractVector,
+            experts::AbstractVector,
+            facilitator::AbstractString = "",
+            n_rounds::Integer = 1,
+            n_seed_questions::Integer = 0,
+            aggregation_method::Union{Symbol, AbstractString} = :linear,
+            notes::AbstractString = "",
+            diagnostics::AbstractDict = Dict{Symbol, Any}()
+        )
         tvs = Symbol[Symbol(v) for v in target_variables]
         exps = Symbol[Symbol(e) for e in experts]
         isempty(tvs) && throw(ArgumentError("target_variables must be non-empty"))
@@ -498,8 +544,10 @@ struct ElicitationProtocolCard
         nr >= 1 || throw(ArgumentError("n_rounds must be >= 1, got $n_rounds"))
         ns >= 0 ||
             throw(ArgumentError("n_seed_questions must be >= 0, got $n_seed_questions"))
-        diag = Dict{Symbol,Any}(Symbol(k) => v for (k, v) in pairs(diagnostics))
-        return new(Symbol(protocol), Symbol(study_name), tvs, exps, String(facilitator), nr,
-                   ns, Symbol(aggregation_method), String(notes), diag)
+        diag = Dict{Symbol, Any}(Symbol(k) => v for (k, v) in pairs(diagnostics))
+        return new(
+            Symbol(protocol), Symbol(study_name), tvs, exps, String(facilitator), nr,
+            ns, Symbol(aggregation_method), String(notes), diag
+        )
     end
 end

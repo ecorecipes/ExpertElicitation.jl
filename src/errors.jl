@@ -18,8 +18,10 @@ struct QuantileOrderError <: ElicitationError
     field::Symbol
     values::Vector{Float64}
     message::String
-    function QuantileOrderError(field::Symbol, values::AbstractVector{<:Real},
-                                message::AbstractString)
+    function QuantileOrderError(
+            field::Symbol, values::AbstractVector{<:Real},
+            message::AbstractString
+        )
         return new(field, Float64[Float64(v) for v in values], String(message))
     end
 end
@@ -45,8 +47,10 @@ struct AHPConsistencyError <: ElicitationError
 end
 
 function Base.showerror(io::IO, e::AHPConsistencyError)
-    print(io, "AHPConsistencyError(CR=", round(e.cr; sigdigits=4), ", threshold=",
-          round(e.threshold; sigdigits=4), "): ", e.message)
+    print(
+        io, "AHPConsistencyError(CR=", round(e.cr; sigdigits = 4), ", threshold=",
+        round(e.threshold; sigdigits = 4), "): ", e.message
+    )
     return nothing
 end
 
@@ -81,7 +85,9 @@ struct MissingElicitationExtensionError <: ElicitationError
 end
 
 function Base.showerror(io::IO, e::MissingElicitationExtensionError)
-    print(io, "MissingElicitationExtensionError: `", e.fn,
-          "` requires optional package `", e.pkg, "`; run `using ", e.pkg, "` first.")
+    print(
+        io, "MissingElicitationExtensionError: `", e.fn,
+        "` requires optional package `", e.pkg, "`; run `using ", e.pkg, "` first."
+    )
     return nothing
 end

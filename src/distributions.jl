@@ -20,9 +20,11 @@ end
 const _GL16_NODES, _GL16_WEIGHTS = _gauss_legendre(16)
 const _GL32_NODES, _GL32_WEIGHTS = _gauss_legendre(32)
 
-function _panel_integral(f, panels::Vector{Float64};
-                         nodes::Vector{Float64}=_GL16_NODES,
-                         weights::Vector{Float64}=_GL16_WEIGHTS)
+function _panel_integral(
+        f, panels::Vector{Float64};
+        nodes::Vector{Float64} = _GL16_NODES,
+        weights::Vector{Float64} = _GL16_WEIGHTS
+    )
     total = 0.0
     for k in 1:(length(panels) - 1)
         a = panels[k]
@@ -41,8 +43,10 @@ end
 
 _log_expit(t::Float64) = t >= 0.0 ? -log1p(exp(-t)) : t - log1p(exp(t))
 
-function _bisect_monotone(f, lo::Float64, hi::Float64, target::Float64;
-                          tol::Float64=1e-14, maxiter::Int=100)
+function _bisect_monotone(
+        f, lo::Float64, hi::Float64, target::Float64;
+        tol::Float64 = 1.0e-14, maxiter::Int = 100
+    )
     a = lo
     b = hi
     for _ in 1:maxiter
@@ -81,19 +85,27 @@ Defined as an affine transformation of `Beta(α, β)` with exact closed-form par
 
 See also [`ModifiedPERT`](@ref), [`fit_beta_pert`](@ref), and [`fit_pert_quantiles`](@ref).
 """
-struct PERT{T<:Real} <: Distributions.ContinuousUnivariateDistribution
+struct PERT{T <: Real} <: Distributions.ContinuousUnivariateDistribution
     a::T
     m::T
     b::T
     λ::T
 
-    function PERT{T}(a::T, m::T, b::T, λ::T) where {T<:Real}
+    function PERT{T}(a::T, m::T, b::T, λ::T) where {T <: Real}
         (isfinite(a) && isfinite(m) && isfinite(b)) ||
-            throw(QuantileOrderError(:pert, [Float64(a), Float64(m), Float64(b)],
-                                     "PERT bounds a, m, b must be finite, got [$a, $m, $b]"))
+            throw(
+            QuantileOrderError(
+                :pert, [Float64(a), Float64(m), Float64(b)],
+                "PERT bounds a, m, b must be finite, got [$a, $m, $b]"
+            )
+        )
         (a <= m <= b && a < b) ||
-            throw(QuantileOrderError(:pert, [Float64(a), Float64(m), Float64(b)],
-                                     "PERT parameters must satisfy a <= m <= b and a < b, got [$a, $m, $b]"))
+            throw(
+            QuantileOrderError(
+                :pert, [Float64(a), Float64(m), Float64(b)],
+                "PERT parameters must satisfy a <= m <= b and a < b, got [$a, $m, $b]"
+            )
+        )
         (isfinite(λ) && λ > zero(T)) ||
             throw(ArgumentError("PERT shape parameter λ must be finite and > 0, got $λ"))
         return new{T}(a, m, b, λ)
@@ -191,7 +203,7 @@ function Distributions.quantile(d::PERT, p::Real)
     pf == 1.0 && return Float64(d.b)
     α, β = _pert_beta_params(d)
     return Float64(d.a) +
-           (Float64(d.b) - Float64(d.a)) * Float64(Distributions.quantile(Beta(α, β), pf))
+        (Float64(d.b) - Float64(d.a)) * Float64(Distributions.quantile(Beta(α, β), pf))
 end
 
 function Base.rand(rng::AbstractRNG, d::PERT)
@@ -215,19 +227,21 @@ end
 function _inv_map_box_param(x::Float64, lo::Float64, hi::Float64)
     lo == hi && return 0.0
     if isfinite(lo) && isfinite(hi)
-        u = clamp((x - lo) / (hi - lo), 1e-6, 1.0 - 1e-6)
+        u = clamp((x - lo) / (hi - lo), 1.0e-6, 1.0 - 1.0e-6)
         return _logit(u)
     elseif isfinite(lo)
-        return log(max(x - lo, 1e-6))
+        return log(max(x - lo, 1.0e-6))
     elseif isfinite(hi)
-        return log(max(hi - x, 1e-6))
+        return log(max(hi - x, 1.0e-6))
     else
         return x
     end
 end
 
-function _solve_pert_mode_unconstrained(low::Float64, m::Float64, high::Float64,
-                                        p_lo::Float64, p_hi::Float64, lam::Float64)
+function _solve_pert_mode_unconstrained(
+        low::Float64, m::Float64, high::Float64,
+        p_lo::Float64, p_hi::Float64, lam::Float64
+    )
     r_target = (m - low) / (high - low)
     r_fn = let p_lo = p_lo, p_hi = p_hi, lam = lam
         θ -> begin
@@ -237,7 +251,7 @@ function _solve_pert_mode_unconstrained(low::Float64, m::Float64, high::Float64,
             return (θ - q1) / (q2 - q1)
         end
     end
-    θ_star = _bisect_monotone(r_fn, 0.0, 1.0, r_target; tol=1e-15, maxiter=120)
+    θ_star = _bisect_monotone(r_fn, 0.0, 1.0, r_target; tol = 1.0e-15, maxiter = 120)
     b_d = Beta(1.0 + lam * θ_star, 1.0 + lam * (1.0 - θ_star))
     ql = Float64(Distributions.quantile(b_d, p_lo))
     qh = Float64(Distributions.quantile(b_d, p_hi))
@@ -247,8 +261,10 @@ function _solve_pert_mode_unconstrained(low::Float64, m::Float64, high::Float64,
     return a, m, b
 end
 
-function _solve_pert_median_unconstrained(low::Float64, med::Float64, high::Float64,
-                                          p_lo::Float64, p_hi::Float64, lam::Float64)
+function _solve_pert_median_unconstrained(
+        low::Float64, med::Float64, high::Float64,
+        p_lo::Float64, p_hi::Float64, lam::Float64
+    )
     r_target = (med - low) / (high - low)
     r_fn = let p_lo = p_lo, p_hi = p_hi, lam = lam
         θ -> begin
@@ -262,7 +278,7 @@ function _solve_pert_median_unconstrained(low::Float64, med::Float64, high::Floa
     r0 = r_fn(0.0)
     r1 = r_fn(1.0)
     if r0 <= r_target <= r1
-        θ_star = _bisect_monotone(r_fn, 0.0, 1.0, r_target; tol=1e-15, maxiter=120)
+        θ_star = _bisect_monotone(r_fn, 0.0, 1.0, r_target; tol = 1.0e-15, maxiter = 120)
         b_d = Beta(1.0 + lam * θ_star, 1.0 + lam * (1.0 - θ_star))
         ql = Float64(Distributions.quantile(b_d, p_lo))
         qh = Float64(Distributions.quantile(b_d, p_hi))
@@ -283,10 +299,12 @@ function _solve_pert_median_unconstrained(low::Float64, med::Float64, high::Floa
     return a, m, b, false
 end
 
-function _fit_pert_constrained_mode(low::Float64, m::Float64, high::Float64,
-                                    p_lo::Float64, p_hi::Float64, lam::Float64,
-                                    lower::Float64, upper::Float64,
-                                    a_init::Float64, b_init::Float64)
+function _fit_pert_constrained_mode(
+        low::Float64, m::Float64, high::Float64,
+        p_lo::Float64, p_hi::Float64, lam::Float64,
+        lower::Float64, upper::Float64,
+        a_init::Float64, b_init::Float64
+    )
     probs = Float64[p_lo, p_hi]
     vals = Float64[low, high]
     w = Float64[1.0, 1.0]
@@ -312,20 +330,24 @@ function _fit_pert_constrained_mode(low::Float64, m::Float64, high::Float64,
 
     # Candidate 2: a fixed at lower, optimise b
     if isfinite(lower) && lower <= m && b_lo < upper
-        b_span = max(high - low, 1e-6)
+        b_span = max(high - low, 1.0e-6)
         b_obj = let a_fix = lower, m = m, lam = lam, b_lo = b_lo, upper = upper,
-            probs = probs, vals = vals, w = w
+                probs = probs, vals = vals, w = w
 
             u -> begin
                 local b_try = _map_box_param(u, b_lo, upper)
-                (isfinite(b_try) && b_try > a_fix && b_try >= m) || return 1e12
+                (isfinite(b_try) && b_try > a_fix && b_try >= m) || return 1.0e12
                 return _cdf_ssq(PERT(a_fix, m, b_try, lam), probs, vals, w)
             end
         end
-        u0 = _inv_map_box_param(clamp(b_init, b_lo + 1e-6 * b_span,
-                                      isfinite(upper) ? upper - 1e-6 * b_span :
-                                      b_lo + b_span), b_lo, upper)
-        res = Optim.optimize(b_obj, u0 - 12.0, u0 + 12.0, Optim.Brent(); abs_tol=1e-12)
+        u0 = _inv_map_box_param(
+            clamp(
+                b_init, b_lo + 1.0e-6 * b_span,
+                isfinite(upper) ? upper - 1.0e-6 * b_span :
+                    b_lo + b_span
+            ), b_lo, upper
+        )
+        res = Optim.optimize(b_obj, u0 - 12.0, u0 + 12.0, Optim.Brent(); abs_tol = 1.0e-12)
         bc = _map_box_param(Optim.minimizer(res), b_lo, upper)
         if isfinite(bc) && lower <= m <= bc && lower < bc
             s = _cdf_ssq(PERT(lower, m, bc, lam), probs, vals, w)
@@ -339,20 +361,24 @@ function _fit_pert_constrained_mode(low::Float64, m::Float64, high::Float64,
 
     # Candidate 3: b fixed at upper, optimise a
     if isfinite(upper) && m <= upper && lower < a_hi
-        a_span = max(high - low, 1e-6)
+        a_span = max(high - low, 1.0e-6)
         a_obj = let b_fix = upper, m = m, lam = lam, lower = lower, a_hi = a_hi,
-            probs = probs, vals = vals, w = w
+                probs = probs, vals = vals, w = w
 
             u -> begin
                 local a_try = _map_box_param(u, lower, a_hi)
-                (isfinite(a_try) && a_try < b_fix && a_try <= m) || return 1e12
+                (isfinite(a_try) && a_try < b_fix && a_try <= m) || return 1.0e12
                 return _cdf_ssq(PERT(a_try, m, b_fix, lam), probs, vals, w)
             end
         end
-        u0 = _inv_map_box_param(clamp(a_init,
-                                      isfinite(lower) ? lower + 1e-6 * a_span :
-                                      a_hi - a_span, a_hi - 1e-6 * a_span), lower, a_hi)
-        res = Optim.optimize(a_obj, u0 - 12.0, u0 + 12.0, Optim.Brent(); abs_tol=1e-12)
+        u0 = _inv_map_box_param(
+            clamp(
+                a_init,
+                isfinite(lower) ? lower + 1.0e-6 * a_span :
+                    a_hi - a_span, a_hi - 1.0e-6 * a_span
+            ), lower, a_hi
+        )
+        res = Optim.optimize(a_obj, u0 - 12.0, u0 + 12.0, Optim.Brent(); abs_tol = 1.0e-12)
         ac = _map_box_param(Optim.minimizer(res), lower, a_hi)
         if isfinite(ac) && ac <= m <= upper && ac < upper
             s = _cdf_ssq(PERT(ac, m, upper, lam), probs, vals, w)
@@ -367,25 +393,33 @@ function _fit_pert_constrained_mode(low::Float64, m::Float64, high::Float64,
     # Candidate 4: interior 2D search over (a, b)
     if lower < a_hi && b_lo < upper
         obj2 = let m = m, lam = lam, lower = lower, a_hi = a_hi, b_lo = b_lo, upper = upper,
-            probs = probs, vals = vals, w = w
+                probs = probs, vals = vals, w = w
 
             theta -> begin
                 local a_try = _map_box_param(theta[1], lower, a_hi)
                 local b_try = _map_box_param(theta[2], b_lo, upper)
-                (isfinite(a_try) && isfinite(b_try) && a_try <= m <= b_try &&
-                 a_try < b_try) || return 1e12
+                (
+                    isfinite(a_try) && isfinite(b_try) && a_try <= m <= b_try &&
+                        a_try < b_try
+                ) || return 1.0e12
                 return _cdf_ssq(PERT(a_try, m, b_try, lam), probs, vals, w)
             end
         end
-        span = max(high - low, 1e-6)
-        a_s0 = clamp(a_init, isfinite(lower) ? lower + 1e-4 * span : a_hi - span,
-                     a_hi - 1e-4 * span)
-        b_s0 = clamp(b_init, b_lo + 1e-4 * span,
-                     isfinite(upper) ? upper - 1e-4 * span : b_lo + span)
+        span = max(high - low, 1.0e-6)
+        a_s0 = clamp(
+            a_init, isfinite(lower) ? lower + 1.0e-4 * span : a_hi - span,
+            a_hi - 1.0e-4 * span
+        )
+        b_s0 = clamp(
+            b_init, b_lo + 1.0e-4 * span,
+            isfinite(upper) ? upper - 1.0e-4 * span : b_lo + span
+        )
         u_a0 = _inv_map_box_param(a_s0, lower, a_hi)
         u_b0 = _inv_map_box_param(b_s0, b_lo, upper)
-        starts = [Float64[u_a0, u_b0], Float64[u_a0 - 1.0, u_b0 + 1.0],
-                  Float64[u_a0 + 1.0, u_b0 - 1.0]]
+        starts = [
+            Float64[u_a0, u_b0], Float64[u_a0 - 1.0, u_b0 + 1.0],
+            Float64[u_a0 + 1.0, u_b0 - 1.0],
+        ]
         sol, s2 = _optimise_2d(obj2, starts)
         if isfinite(s2) && s2 < best_ssq
             ac2 = _map_box_param(sol[1], lower, a_hi)
@@ -401,14 +435,16 @@ function _fit_pert_constrained_mode(low::Float64, m::Float64, high::Float64,
     return best_a, m, best_b, best_ssq
 end
 
-function _fit_pert_constrained_median(low::Float64, med::Float64, high::Float64,
-                                      p_lo::Float64, p_hi::Float64, lam::Float64,
-                                      lower::Float64, upper::Float64,
-                                      a_init::Float64, m_init::Float64, b_init::Float64)
+function _fit_pert_constrained_median(
+        low::Float64, med::Float64, high::Float64,
+        p_lo::Float64, p_hi::Float64, lam::Float64,
+        lower::Float64, upper::Float64,
+        a_init::Float64, m_init::Float64, b_init::Float64
+    )
     probs = Float64[p_lo, 0.5, p_hi]
     vals = Float64[low, med, high]
     w = Float64[1.0, 1.0, 1.0]
-    span = max(high - low, 1e-6)
+    span = max(high - low, 1.0e-6)
     best_a = clamp(a_init, lower, low)
     best_b = clamp(b_init, high, upper)
     if !(best_a < best_b)
@@ -423,7 +459,7 @@ function _fit_pert_constrained_median(low::Float64, med::Float64, high::Float64,
         m_obj = let lo = lower, hi = upper, lam = lam, probs = probs, vals = vals, w = w
             m_try -> _cdf_ssq(PERT(lo, m_try, hi, lam), probs, vals, w)
         end
-        res = Optim.optimize(m_obj, lower, upper, Optim.Brent(); abs_tol=1e-12)
+        res = Optim.optimize(m_obj, lower, upper, Optim.Brent(); abs_tol = 1.0e-12)
         if isfinite(Optim.minimum(res)) && Optim.minimum(res) < best_ssq
             best_ssq = Optim.minimum(res)
             best_a = lower
@@ -435,20 +471,26 @@ function _fit_pert_constrained_median(low::Float64, med::Float64, high::Float64,
     # Candidate 2: a = lower, optimise (b, θ)
     if isfinite(lower) && high < upper
         obj_lo = let a_fix = lower, high = high, upper = upper, lam = lam, probs = probs,
-            vals = vals, w = w
+                vals = vals, w = w
 
             theta -> begin
                 local b_try = _map_box_param(theta[1], high, upper)
                 local m_try = a_fix + (b_try - a_fix) * _expit(theta[2])
-                (isfinite(b_try) && isfinite(m_try) && a_fix <= m_try <= b_try &&
-                 a_fix < b_try) || return 1e12
+                (
+                    isfinite(b_try) && isfinite(m_try) && a_fix <= m_try <= b_try &&
+                        a_fix < b_try
+                ) || return 1.0e12
                 return _cdf_ssq(PERT(a_fix, m_try, b_try, lam), probs, vals, w)
             end
         end
-        u_b0 = _inv_map_box_param(clamp(best_b, high + 1e-4 * span,
-                                        isfinite(upper) ? upper - 1e-4 * span :
-                                        high + span), high, upper)
-        u_t0 = _logit(clamp((best_m - lower) / max(best_b - lower, 1e-9), 0.05, 0.95))
+        u_b0 = _inv_map_box_param(
+            clamp(
+                best_b, high + 1.0e-4 * span,
+                isfinite(upper) ? upper - 1.0e-4 * span :
+                    high + span
+            ), high, upper
+        )
+        u_t0 = _logit(clamp((best_m - lower) / max(best_b - lower, 1.0e-9), 0.05, 0.95))
         sol, s = _optimise_2d(obj_lo, [Float64[u_b0, u_t0], Float64[u_b0, 0.0]])
         if isfinite(s) && s < best_ssq
             bc = _map_box_param(sol[1], high, upper)
@@ -465,20 +507,26 @@ function _fit_pert_constrained_median(low::Float64, med::Float64, high::Float64,
     # Candidate 3: b = upper, optimise (a, θ)
     if isfinite(upper) && lower < low
         obj_hi = let b_fix = upper, lower = lower, low = low, lam = lam, probs = probs,
-            vals = vals, w = w
+                vals = vals, w = w
 
             theta -> begin
                 local a_try = _map_box_param(theta[1], lower, low)
                 local m_try = a_try + (b_fix - a_try) * _expit(theta[2])
-                (isfinite(a_try) && isfinite(m_try) && a_try <= m_try <= b_fix &&
-                 a_try < b_fix) || return 1e12
+                (
+                    isfinite(a_try) && isfinite(m_try) && a_try <= m_try <= b_fix &&
+                        a_try < b_fix
+                ) || return 1.0e12
                 return _cdf_ssq(PERT(a_try, m_try, b_fix, lam), probs, vals, w)
             end
         end
-        u_a0 = _inv_map_box_param(clamp(best_a,
-                                        isfinite(lower) ? lower + 1e-4 * span : low - span,
-                                        low - 1e-4 * span), lower, low)
-        u_t0 = _logit(clamp((best_m - best_a) / max(upper - best_a, 1e-9), 0.05, 0.95))
+        u_a0 = _inv_map_box_param(
+            clamp(
+                best_a,
+                isfinite(lower) ? lower + 1.0e-4 * span : low - span,
+                low - 1.0e-4 * span
+            ), lower, low
+        )
+        u_t0 = _logit(clamp((best_m - best_a) / max(upper - best_a, 1.0e-9), 0.05, 0.95))
         sol, s = _optimise_2d(obj_hi, [Float64[u_a0, u_t0], Float64[u_a0, 0.0]])
         if isfinite(s) && s < best_ssq
             ac = _map_box_param(sol[1], lower, low)
@@ -495,25 +543,35 @@ function _fit_pert_constrained_median(low::Float64, med::Float64, high::Float64,
     # Candidate 4: full 3D Nelder-Mead over (a, θ, b)
     if lower < low && high < upper
         obj3 = let lower = lower, low = low, high = high, upper = upper, lam = lam,
-            probs = probs, vals = vals, w = w
+                probs = probs, vals = vals, w = w
 
             theta -> begin
                 local a_try = _map_box_param(theta[1], lower, low)
                 local b_try = _map_box_param(theta[2], high, upper)
                 local m_try = a_try + (b_try - a_try) * _expit(theta[3])
-                (isfinite(a_try) && isfinite(b_try) && isfinite(m_try) &&
-                 a_try <= m_try <= b_try && a_try < b_try) || return 1e12
+                (
+                    isfinite(a_try) && isfinite(b_try) && isfinite(m_try) &&
+                        a_try <= m_try <= b_try && a_try < b_try
+                ) || return 1.0e12
                 return _cdf_ssq(PERT(a_try, m_try, b_try, lam), probs, vals, w)
             end
         end
-        u_a0 = _inv_map_box_param(clamp(best_a,
-                                        isfinite(lower) ? lower + 1e-4 * span : low - span,
-                                        low - 1e-4 * span), lower, low)
-        u_b0 = _inv_map_box_param(clamp(best_b, high + 1e-4 * span,
-                                        isfinite(upper) ? upper - 1e-4 * span :
-                                        high + span), high, upper)
-        u_t0 = _logit(clamp((best_m - best_a) / max(best_b - best_a, 1e-9), 0.05, 0.95))
-        nm_opts = Optim.Options(; iterations=4000, f_abstol=1e-15, x_abstol=1e-12)
+        u_a0 = _inv_map_box_param(
+            clamp(
+                best_a,
+                isfinite(lower) ? lower + 1.0e-4 * span : low - span,
+                low - 1.0e-4 * span
+            ), lower, low
+        )
+        u_b0 = _inv_map_box_param(
+            clamp(
+                best_b, high + 1.0e-4 * span,
+                isfinite(upper) ? upper - 1.0e-4 * span :
+                    high + span
+            ), high, upper
+        )
+        u_t0 = _logit(clamp((best_m - best_a) / max(best_b - best_a, 1.0e-9), 0.05, 0.95))
+        nm_opts = Optim.Options(; iterations = 4000, f_abstol = 1.0e-15, x_abstol = 1.0e-12)
         res3 = Optim.optimize(obj3, Float64[u_a0, u_b0, u_t0], Optim.NelderMead(), nm_opts)
         if isfinite(Optim.minimum(res3)) && Optim.minimum(res3) < best_ssq
             sol = Optim.minimizer(res3)
@@ -521,7 +579,7 @@ function _fit_pert_constrained_median(low::Float64, med::Float64, high::Float64,
             bc3 = _map_box_param(sol[2], high, upper)
             mc3 = ac3 + (bc3 - ac3) * _expit(sol[3])
             if isfinite(ac3) && isfinite(bc3) && isfinite(mc3) && ac3 <= mc3 <= bc3 &&
-               ac3 < bc3
+                    ac3 < bc3
                 best_ssq = Optim.minimum(res3)
                 best_a = ac3
                 best_m = mc3
@@ -549,14 +607,16 @@ physical bounds `[lower, upper]`), solves the monotone one-dimensional root equa
 recover the elicited quantiles to `< 1e-12`. When physical bounds `[lower, upper]` are
 active, minimises the CDF sum of squared errors subject to `lower <= a <= m <= b <= upper`.
 """
-function fit_pert_quantiles(low::Real, center_val::Real, high::Real;
-                            confidence::Real=0.80,
-                            lambda::Real=4.0,
-                            center::Symbol=:mode,
-                            lower::Real=-Inf,
-                            upper::Real=Inf,
-                            expert::Union{Symbol,AbstractString}=:expert_1,
-                            variable::Union{Symbol,AbstractString}=:parameter)
+function fit_pert_quantiles(
+        low::Real, center_val::Real, high::Real;
+        confidence::Real = 0.8,
+        lambda::Real = 4.0,
+        center::Symbol = :mode,
+        lower::Real = -Inf,
+        upper::Real = Inf,
+        expert::Union{Symbol, AbstractString} = :expert_1,
+        variable::Union{Symbol, AbstractString} = :parameter
+    )
     l = Float64(low)
     c = Float64(center_val)
     h = Float64(high)
@@ -567,24 +627,40 @@ function fit_pert_quantiles(low::Real, center_val::Real, high::Real;
     center in (:mode, :median) ||
         throw(ArgumentError("center must be :mode or :median, got :$center"))
     (isfinite(l) && isfinite(c) && isfinite(h)) ||
-        throw(QuantileOrderError(:pert, [l, c, h],
-                                 "low, center_val, and high must be finite, got [$l, $c, $h]"))
+        throw(
+        QuantileOrderError(
+            :pert, [l, c, h],
+            "low, center_val, and high must be finite, got [$l, $c, $h]"
+        )
+    )
     if center === :median
         (l < c < h) ||
-            throw(QuantileOrderError(:pert, [l, c, h],
-                                     "center=:median requires strictly ordered low < center_val < high, got [$l, $c, $h]"))
+            throw(
+            QuantileOrderError(
+                :pert, [l, c, h],
+                "center=:median requires strictly ordered low < center_val < high, got [$l, $c, $h]"
+            )
+        )
     else
         (l <= c <= h && l < h) ||
-            throw(QuantileOrderError(:pert, [l, c, h],
-                                     "quantiles must satisfy low <= center_val <= high and low < high, got [$l, $c, $h]"))
+            throw(
+            QuantileOrderError(
+                :pert, [l, c, h],
+                "quantiles must satisfy low <= center_val <= high and low < high, got [$l, $c, $h]"
+            )
+        )
     end
     (isfinite(conf) && 0.0 < conf < 1.0) ||
         throw(ArgumentError("confidence must lie strictly in (0, 1), got $confidence"))
     (isfinite(lam) && lam > 0.0) ||
         throw(ArgumentError("lambda must be finite and > 0, got $lambda"))
     (!isnan(lo) && !isnan(hi) && lo <= l && h <= hi && lo < hi) ||
-        throw(QuantileOrderError(:bounds, [lo, hi],
-                                 "physical bounds [$lo, $hi] must enclose [$l, $h]"))
+        throw(
+        QuantileOrderError(
+            :bounds, [lo, hi],
+            "physical bounds [$lo, $hi] must enclose [$l, $h]"
+        )
+    )
 
     p_lo = 0.5 * (1.0 - conf)
     p_hi = 0.5 * (1.0 + conf)
@@ -596,8 +672,10 @@ function fit_pert_quantiles(low::Real, center_val::Real, high::Real;
             d = PERT(a, m, b, lam)
             ssq = _cdf_ssq(d, Float64[p_lo, p_hi], Float64[l, h], Float64[1.0, 1.0])
         else
-            a, m, b, ssq = _fit_pert_constrained_mode(l, c, h, p_lo, p_hi, lam, lo, hi,
-                                                      a_u, b_u)
+            a, m, b, ssq = _fit_pert_constrained_mode(
+                l, c, h, p_lo, p_hi, lam, lo, hi,
+                a_u, b_u
+            )
             d = PERT(a, m, b, lam)
         end
     else
@@ -605,35 +683,49 @@ function fit_pert_quantiles(low::Real, center_val::Real, high::Real;
         if exact && a_u >= lo && b_u <= hi
             a, m, b = a_u, m_u, b_u
             d = PERT(a, m, b, lam)
-            ssq = _cdf_ssq(d, Float64[p_lo, 0.5, p_hi], Float64[l, c, h],
-                           Float64[1.0, 1.0, 1.0])
+            ssq = _cdf_ssq(
+                d, Float64[p_lo, 0.5, p_hi], Float64[l, c, h],
+                Float64[1.0, 1.0, 1.0]
+            )
         else
-            a, m, b, ssq = _fit_pert_constrained_median(l, c, h, p_lo, p_hi, lam, lo, hi,
-                                                        a_u, m_u, b_u)
+            a, m, b, ssq = _fit_pert_constrained_median(
+                l, c, h, p_lo, p_hi, lam, lo, hi,
+                a_u, m_u, b_u
+            )
             d = PERT(a, m, b, lam)
         end
     end
 
     α, β = _pert_beta_params(d)
-    params = (; min=a, mode=m, max=b, lambda=lam, shape1=α, shape2=β,
-              mean=Statistics.mean(d), variance=Statistics.var(d), confidence=conf,
-              center=center)
-    return FittedElicitation(Symbol(expert), Symbol(variable), :pert, d, ssq, a, b, params,
-                             Dict{Symbol,Float64}(:pert => ssq), nothing)
+    params = (;
+        min = a, mode = m, max = b, lambda = lam, shape1 = α, shape2 = β,
+        mean = Statistics.mean(d), variance = Statistics.var(d), confidence = conf,
+        center = center,
+    )
+    return FittedElicitation(
+        Symbol(expert), Symbol(variable), :pert, d, ssq, a, b, params,
+        Dict{Symbol, Float64}(:pert => ssq), nothing
+    )
 end
 
-function fit_pert_quantiles(est::IDEAEstimate; lambda::Real=4.0, center::Symbol=:mode)
-    return fit_pert_quantiles(est.low, est.best, est.high; confidence=est.confidence,
-                              lambda, center, lower=est.lower, upper=est.upper,
-                              expert=est.expert, variable=est.variable)
+function fit_pert_quantiles(est::IDEAEstimate; lambda::Real = 4.0, center::Symbol = :mode)
+    return fit_pert_quantiles(
+        est.low, est.best, est.high; confidence = est.confidence,
+        lambda, center, lower = est.lower, upper = est.upper,
+        expert = est.expert, variable = est.variable
+    )
 end
 
-function fit_pert_quantiles(est::RescaledIDEAEstimate; lambda::Real=4.0,
-                            center::Symbol=:mode)
-    return fit_pert_quantiles(est.low, est.best, est.high;
-                              confidence=est.target_confidence, lambda, center,
-                              lower=est.lower, upper=est.upper, expert=est.expert,
-                              variable=est.variable)
+function fit_pert_quantiles(
+        est::RescaledIDEAEstimate; lambda::Real = 4.0,
+        center::Symbol = :mode
+    )
+    return fit_pert_quantiles(
+        est.low, est.best, est.high;
+        confidence = est.target_confidence, lambda, center,
+        lower = est.lower, upper = est.upper, expert = est.expert,
+        variable = est.variable
+    )
 end
 
 # ==============================================================================
@@ -781,13 +873,15 @@ By default `check_feasible = true` verifies strict quantile monotonicity (`Q'(y)
 all `y ∈ (0, 1)`) via [`is_feasible_metalog`](@ref) and throws [`ElicitationFitError`](@ref)
 if infeasible. See also [`fit_metalog`](@ref).
 """
-struct Metalog{T<:Real} <: Distributions.ContinuousUnivariateDistribution
+struct Metalog{T <: Real} <: Distributions.ContinuousUnivariateDistribution
     a::Vector{T}
     lower::T
     upper::T
 
-    function Metalog{T}(a::AbstractVector{<:Real}, lower::Real, upper::Real;
-                        check_feasible::Bool=true) where {T<:Real}
+    function Metalog{T}(
+            a::AbstractVector{<:Real}, lower::Real, upper::Real;
+            check_feasible::Bool = true
+        ) where {T <: Real}
         av = T[T(x) for x in a]
         lo = T(lower)
         hi = T(upper)
@@ -796,26 +890,38 @@ struct Metalog{T<:Real} <: Distributions.ContinuousUnivariateDistribution
         all(isfinite, av) ||
             throw(ArgumentError("Metalog coefficients must all be finite"))
         (!isnan(lo) && !isnan(hi) && lo < hi) ||
-            throw(QuantileOrderError(:bounds, [Float64(lo), Float64(hi)],
-                                     "Metalog support bounds must satisfy lower < upper, got [$lo, $hi]"))
+            throw(
+            QuantileOrderError(
+                :bounds, [Float64(lo), Float64(hi)],
+                "Metalog support bounds must satisfy lower < upper, got [$lo, $hi]"
+            )
+        )
         if check_feasible && !is_feasible_metalog(av)
-            throw(ElicitationFitError(:metalog,
-                                      "Metalog coefficients $av do not define a strictly increasing (feasible) quantile function"))
+            throw(
+                ElicitationFitError(
+                    :metalog,
+                    "Metalog coefficients $av do not define a strictly increasing (feasible) quantile function"
+                )
+            )
         end
         return new{T}(av, lo, hi)
     end
 end
 
-function Metalog(a::AbstractVector{<:Real}, lower::Real, upper::Real;
-                 check_feasible::Bool=true)
+function Metalog(
+        a::AbstractVector{<:Real}, lower::Real, upper::Real;
+        check_feasible::Bool = true
+    )
     T = float(promote_type(eltype(a), typeof(lower), typeof(upper)))
     return Metalog{T}(a, lower, upper; check_feasible)
 end
 
-function Metalog(a::AbstractVector{<:Real};
-                 lower::Real=-Inf,
-                 upper::Real=Inf,
-                 check_feasible::Bool=true)
+function Metalog(
+        a::AbstractVector{<:Real};
+        lower::Real = -Inf,
+        upper::Real = Inf,
+        check_feasible::Bool = true
+    )
     return Metalog(a, lower, upper; check_feasible)
 end
 
@@ -830,7 +936,7 @@ Uses exact analytic feasibility criteria for `k = 2` (`a_2 > 0`) and `k = 3`
 (`a_2 > 0` and `|a_3| < 1.667113... * a_2`), and combines asymptotic tail positivity checks
 with dense interior (`n_grid` points) and geometric tail checks for `k >= 4`.
 """
-function is_feasible_metalog(a::AbstractVector{<:Real}; n_grid::Int=501)
+function is_feasible_metalog(a::AbstractVector{<:Real}; n_grid::Int = 501)
     n_grid >= 11 || throw(ArgumentError("n_grid must be >= 11, got $n_grid"))
     k = length(a)
     k >= 2 || return false
@@ -847,7 +953,7 @@ function is_feasible_metalog(a::AbstractVector{<:Real}; n_grid::Int=501)
     (c0 >= 0.0 && c1 >= 0.0) || return false
 
     # Geometric tail points approaching 0 and 1
-    for p in (1e-14, 1e-12, 1e-10, 1e-9, 1e-8, 1e-7)
+    for p in (1.0e-14, 1.0e-12, 1.0e-10, 1.0e-9, 1.0e-8, 1.0e-7)
         t_lo = log(p) - log1p(-p)
         _, d_lo = _metalog_eval_M_and_dMdt(a, t_lo)
         (isfinite(d_lo) && d_lo > 0.0) || return false
@@ -856,8 +962,8 @@ function is_feasible_metalog(a::AbstractVector{<:Real}; n_grid::Int=501)
     end
 
     # Dense interior grid on [1e-6, 1 - 1e-6]
-    y_min = 1e-6
-    y_max = 1.0 - 1e-6
+    y_min = 1.0e-6
+    y_max = 1.0 - 1.0e-6
     step = (y_max - y_min) / (n_grid - 1)
     for i in 0:(n_grid - 1)
         y = y_min + i * step
@@ -868,7 +974,7 @@ function is_feasible_metalog(a::AbstractVector{<:Real}; n_grid::Int=501)
     return true
 end
 
-function is_feasible_metalog(d::Metalog; n_grid::Int=501)
+function is_feasible_metalog(d::Metalog; n_grid::Int = 501)
     return is_feasible_metalog(d.a; n_grid)
 end
 
@@ -908,8 +1014,10 @@ function _metalog_solve_logit_cdf(a::AbstractVector{<:Real}, z_target::Float64)
 
     # Initial guess from 2-term logistic linearisation
     t_init = Float64(a[2]) > 0.0 ?
-             clamp((z_target - Float64(a[1])) / Float64(a[2]),
-                   -30.0, 30.0) : 0.0
+        clamp(
+            (z_target - Float64(a[1])) / Float64(a[2]),
+            -30.0, 30.0
+        ) : 0.0
     z0, _ = _metalog_eval_M_and_dMdt(a, t_init)
 
     # Expand bracket around t_init
@@ -944,8 +1052,8 @@ function _metalog_solve_logit_cdf(a::AbstractVector{<:Real}, z_target::Float64)
     for _ in 1:80
         z, dz = _metalog_eval_M_and_dMdt(a, t)
         err = z - z_target
-        if abs(err) <= 1e-14 * max(1.0, abs(z_target)) ||
-           (t_hi - t_lo) <= 1e-14 * max(1.0, abs(t_lo), abs(t_hi))
+        if abs(err) <= 1.0e-14 * max(1.0, abs(z_target)) ||
+                (t_hi - t_lo) <= 1.0e-14 * max(1.0, abs(t_lo), abs(t_hi))
             return t
         end
         if err < 0.0
@@ -1008,7 +1116,7 @@ function _metalog_moments_gl(d::Metalog)
         return -Inf, Inf
     end
 
-    t_panels = collect(range(-40.0, 40.0; length=41))
+    t_panels = collect(range(-40.0, 40.0; length = 41))
     m1_fn = let a = a, lo = lo, hi = hi
         t -> begin
             y = _expit(t)
@@ -1019,7 +1127,7 @@ function _metalog_moments_gl(d::Metalog)
             return isfinite(q) ? q * w_jac : 0.0
         end
     end
-    m1 = _panel_integral(m1_fn, t_panels; nodes=_GL32_NODES, weights=_GL32_WEIGHTS)
+    m1 = _panel_integral(m1_fn, t_panels; nodes = _GL32_NODES, weights = _GL32_WEIGHTS)
 
     if (lo_f && !hi_f && c1 >= 0.5) || (!lo_f && hi_f && c0 >= 0.5)
         return m1, Inf
@@ -1035,7 +1143,7 @@ function _metalog_moments_gl(d::Metalog)
             return isfinite(q) ? (q - m1)^2 * w_jac : 0.0
         end
     end
-    v = max(0.0, _panel_integral(m2_fn, t_panels; nodes=_GL32_NODES, weights=_GL32_WEIGHTS))
+    v = max(0.0, _panel_integral(m2_fn, t_panels; nodes = _GL32_NODES, weights = _GL32_WEIGHTS))
     return m1, v
 end
 
@@ -1060,8 +1168,10 @@ end
 
 Base.rand(rng::AbstractRNG, d::Metalog) = Distributions.quantile(d, rand(rng))
 
-function _metalog_solve_lsq(probs::Vector{Float64}, z::Vector{Float64}, k::Int,
-                            regularization::Float64)
+function _metalog_solve_lsq(
+        probs::Vector{Float64}, z::Vector{Float64}, k::Int,
+        regularization::Float64
+    )
     n = length(probs)
     Y = Matrix{Float64}(undef, n, k)
     for i in 1:n
@@ -1106,23 +1216,27 @@ linear least-squares system `Y * a ≈ T(vals)`.
   down sequentially to the highest feasible term count (`k - 1, ..., 2`). If `false`,
   throws [`ElicitationFitError`](@ref) on infeasibility.
 """
-function fit_metalog(probs::AbstractVector{<:Real},
-                     vals::AbstractVector{<:Real};
-                     lower::Real=-Inf,
-                     upper::Real=Inf,
-                     terms::Union{Nothing,Integer}=nothing,
-                     regularization::Real=0.0,
-                     auto_feasible::Bool=true,
-                     expert::Union{Symbol,AbstractString}=:expert_1,
-                     variable::Union{Symbol,AbstractString}=:parameter)
+function fit_metalog(
+        probs::AbstractVector{<:Real},
+        vals::AbstractVector{<:Real};
+        lower::Real = -Inf,
+        upper::Real = Inf,
+        terms::Union{Nothing, Integer} = nothing,
+        regularization::Real = 0.0,
+        auto_feasible::Bool = true,
+        expert::Union{Symbol, AbstractString} = :expert_1,
+        variable::Union{Symbol, AbstractString} = :parameter
+    )
     qj = QuantileJudgement(probs, vals; expert, lower, upper, variable)
     return fit_metalog(qj; terms, regularization, auto_feasible)
 end
 
-function fit_metalog(j::QuantileJudgement;
-                     terms::Union{Nothing,Integer}=nothing,
-                     regularization::Real=0.0,
-                     auto_feasible::Bool=true)
+function fit_metalog(
+        j::QuantileJudgement;
+        terms::Union{Nothing, Integer} = nothing,
+        regularization::Real = 0.0,
+        auto_feasible::Bool = true
+    )
     n = length(j.probs)
     k_req = terms === nothing ? n : Int(terms)
     (2 <= k_req <= n) ||
@@ -1149,33 +1263,47 @@ function fit_metalog(j::QuantileJudgement;
     end
 
     a_chosen === nothing &&
-        throw(ElicitationFitError(:metalog,
-                                  "fitted $k_req-term Metalog is infeasible; try fewer terms, regularization > 0, or auto_feasible=true"))
+        throw(
+        ElicitationFitError(
+            :metalog,
+            "fitted $k_req-term Metalog is infeasible; try fewer terms, regularization > 0, or auto_feasible=true"
+        )
+    )
 
-    d = Metalog(a_chosen, j.lower, j.upper; check_feasible=false)
+    d = Metalog(a_chosen, j.lower, j.upper; check_feasible = false)
     ssq = _cdf_ssq(d, j.probs, j.values, j.weights)
-    params = (; a=copy(d.a), terms=length(d.a), lower=j.lower, upper=j.upper,
-              regularization=reg)
-    return FittedElicitation(j.expert, j.variable, :metalog, d, ssq, j.lower, j.upper,
-                             params, Dict{Symbol,Float64}(:metalog => ssq), j)
+    params = (;
+        a = copy(d.a), terms = length(d.a), lower = j.lower, upper = j.upper,
+        regularization = reg,
+    )
+    return FittedElicitation(
+        j.expert, j.variable, :metalog, d, ssq, j.lower, j.upper,
+        params, Dict{Symbol, Float64}(:metalog => ssq), j
+    )
 end
 
-function fit_metalog(rj::RouletteJudgement;
-                     terms::Union{Nothing,Integer}=nothing,
-                     regularization::Real=0.0,
-                     auto_feasible::Bool=true)
+function fit_metalog(
+        rj::RouletteJudgement;
+        terms::Union{Nothing, Integer} = nothing,
+        regularization::Real = 0.0,
+        auto_feasible::Bool = true
+    )
     qj = roulette_to_quantiles(rj)
     fit = fit_metalog(qj; terms, regularization, auto_feasible)
-    return FittedElicitation(rj.expert, rj.variable, :metalog, fit.distribution, fit.ssq,
-                             rj.lower, rj.upper, fit.params, fit.all_ssq, rj)
+    return FittedElicitation(
+        rj.expert, rj.variable, :metalog, fit.distribution, fit.ssq,
+        rj.lower, rj.upper, fit.params, fit.all_ssq, rj
+    )
 end
 
-function fit_metalog(est::IDEAEstimate;
-                     target::Union{Nothing,Real}=nothing,
-                     scale::Symbol=:linear,
-                     terms::Union{Nothing,Integer}=nothing,
-                     regularization::Real=0.0,
-                     auto_feasible::Bool=true)
+function fit_metalog(
+        est::IDEAEstimate;
+        target::Union{Nothing, Real} = nothing,
+        scale::Symbol = :linear,
+        terms::Union{Nothing, Integer} = nothing,
+        regularization::Real = 0.0,
+        auto_feasible::Bool = true
+    )
     if target !== nothing
         resc = idea_four_step_rescale(est; target, scale)
         return fit_metalog(resc; terms, regularization, auto_feasible)
@@ -1185,15 +1313,19 @@ function fit_metalog(est::IDEAEstimate;
     vals = Float64[est.low, est.best, est.high]
     lo = est.lower < est.low ? est.lower : -Inf
     hi = est.upper > est.high ? est.upper : Inf
-    qj = QuantileJudgement(probs, vals; expert=est.expert, lower=lo, upper=hi,
-                           confidence=est.confidence, variable=est.variable)
+    qj = QuantileJudgement(
+        probs, vals; expert = est.expert, lower = lo, upper = hi,
+        confidence = est.confidence, variable = est.variable
+    )
     return fit_metalog(qj; terms, regularization, auto_feasible)
 end
 
-function fit_metalog(est::RescaledIDEAEstimate;
-                     terms::Union{Nothing,Integer}=nothing,
-                     regularization::Real=0.0,
-                     auto_feasible::Bool=true)
+function fit_metalog(
+        est::RescaledIDEAEstimate;
+        terms::Union{Nothing, Integer} = nothing,
+        regularization::Real = 0.0,
+        auto_feasible::Bool = true
+    )
     qj = QuantileJudgement(est)
     return fit_metalog(qj; terms, regularization, auto_feasible)
 end
@@ -1222,20 +1354,24 @@ u = \\frac{x - \\mathrm{lower}}{\\mathrm{upper} - \\mathrm{lower}},
 making it an analytically tractable alternative to the Beta distribution for bounded expert
 elicitation.
 """
-struct BoundedKumaraswamy{T<:Real} <: Distributions.ContinuousUnivariateDistribution
+struct BoundedKumaraswamy{T <: Real} <: Distributions.ContinuousUnivariateDistribution
     a::T
     b::T
     lower::T
     upper::T
 
-    function BoundedKumaraswamy{T}(a::T, b::T, lower::T, upper::T) where {T<:Real}
+    function BoundedKumaraswamy{T}(a::T, b::T, lower::T, upper::T) where {T <: Real}
         (isfinite(a) && a > zero(T)) ||
             throw(ArgumentError("BoundedKumaraswamy shape parameter a must be finite and > 0, got $a"))
         (isfinite(b) && b > zero(T)) ||
             throw(ArgumentError("BoundedKumaraswamy shape parameter b must be finite and > 0, got $b"))
         (isfinite(lower) && isfinite(upper) && lower < upper) ||
-            throw(QuantileOrderError(:bounds, [Float64(lower), Float64(upper)],
-                                     "BoundedKumaraswamy bounds must be finite with lower < upper, got [$lower, $upper]"))
+            throw(
+            QuantileOrderError(
+                :bounds, [Float64(lower), Float64(upper)],
+                "BoundedKumaraswamy bounds must be finite with lower < upper, got [$lower, $upper]"
+            )
+        )
         return new{T}(a, b, lower, upper)
     end
 end
@@ -1304,8 +1440,12 @@ function Distributions.mode(d::BoundedKumaraswamy)
     a = Float64(d.a)
     b = Float64(d.b)
     (a >= 1.0 && b >= 1.0) ||
-        throw(DomainError((d.a, d.b),
-                          "BoundedKumaraswamy mode is only defined for a >= 1 and b >= 1"))
+        throw(
+        DomainError(
+            (d.a, d.b),
+            "BoundedKumaraswamy mode is only defined for a >= 1 and b >= 1"
+        )
+    )
     span = Float64(d.upper) - Float64(d.lower)
     if a == 1.0 && b == 1.0
         return Float64(d.lower)
@@ -1338,32 +1478,44 @@ end
 
 Base.rand(rng::AbstractRNG, d::BoundedKumaraswamy) = Distributions.quantile(d, rand(rng))
 
-function _fit_kumaraswamy(probs::Vector{Float64}, vals::Vector{Float64}, w::Vector{Float64},
-                          lower::Float64, upper::Float64)
+function _fit_kumaraswamy(
+        probs::Vector{Float64}, vals::Vector{Float64}, w::Vector{Float64},
+        lower::Float64, upper::Float64
+    )
     (isfinite(lower) && isfinite(upper) && lower < upper) ||
-        throw(ElicitationFitError(:kumaraswamy,
-                                  ":kumaraswamy requires finite lower and upper support bounds, got [$lower, $upper]"))
+        throw(
+        ElicitationFitError(
+            :kumaraswamy,
+            ":kumaraswamy requires finite lower and upper support bounds, got [$lower, $upper]"
+        )
+    )
     span = upper - lower
     u = (vals .- lower) ./ span
     all(x -> 0.0 < x < 1.0, u) ||
-        throw(ElicitationFitError(:kumaraswamy,
-                                  "all quantile values must lie strictly inside ($lower, $upper)"))
+        throw(
+        ElicitationFitError(
+            :kumaraswamy,
+            "all quantile values must lie strictly inside ($lower, $upper)"
+        )
+    )
     obj = let probs = probs, u = u, w = w
         theta -> begin
             a = exp(clamp(theta[1], -10.0, 10.0))
             b = exp(clamp(theta[2], -10.0, 10.0))
-            (isfinite(a) && isfinite(b) && 1e-4 < a < 1e4 && 1e-4 < b < 1e4) || return 1e12
+            (isfinite(a) && isfinite(b) && 1.0e-4 < a < 1.0e4 && 1.0e-4 < b < 1.0e4) || return 1.0e12
             return _cdf_ssq(BoundedKumaraswamy(a, b), probs, u, w)
         end
     end
-    starts = [Float64[log(2.0), log(2.0)], Float64[log(1.0), log(2.0)],
-              Float64[log(2.0), log(1.0)], Float64[log(4.0), log(4.0)],
-              Float64[log(0.7), log(1.5)]]
+    starts = [
+        Float64[log(2.0), log(2.0)], Float64[log(1.0), log(2.0)],
+        Float64[log(2.0), log(1.0)], Float64[log(4.0), log(4.0)],
+        Float64[log(0.7), log(1.5)],
+    ]
     best, ssq = _optimise_2d(obj, starts)
     a_hat = exp(clamp(best[1], -10.0, 10.0))
     b_hat = exp(clamp(best[2], -10.0, 10.0))
     d_hat = BoundedKumaraswamy(a_hat, b_hat, lower, upper)
-    return d_hat, ssq, (; a=a_hat, b=b_hat, lower=lower, upper=upper)
+    return d_hat, ssq, (; a = a_hat, b = b_hat, lower = lower, upper = upper)
 end
 
 # ==============================================================================
@@ -1381,21 +1533,29 @@ Reduces exactly to `Uniform(a, d)` when `a == b && c == d` and to `TriangularDis
 when `b == c`. `mode(t)` returns the unique mode `b` when `b == c` and the plateau midpoint
 `(b + c) / 2` when `b < c`.
 """
-struct Trapezoidal{T<:Real} <: Distributions.ContinuousUnivariateDistribution
+struct Trapezoidal{T <: Real} <: Distributions.ContinuousUnivariateDistribution
     a::T
     b::T
     c::T
     d::T
 
-    function Trapezoidal{T}(a::T, b::T, c::T, d::T) where {T<:Real}
+    function Trapezoidal{T}(a::T, b::T, c::T, d::T) where {T <: Real}
         (isfinite(a) && isfinite(b) && isfinite(c) && isfinite(d)) ||
-            throw(QuantileOrderError(:trapezoidal,
-                                     [Float64(a), Float64(b), Float64(c), Float64(d)],
-                                     "Trapezoidal vertices must all be finite, got [$a, $b, $c, $d]"))
+            throw(
+            QuantileOrderError(
+                :trapezoidal,
+                [Float64(a), Float64(b), Float64(c), Float64(d)],
+                "Trapezoidal vertices must all be finite, got [$a, $b, $c, $d]"
+            )
+        )
         (a <= b <= c <= d && a < d) ||
-            throw(QuantileOrderError(:trapezoidal,
-                                     [Float64(a), Float64(b), Float64(c), Float64(d)],
-                                     "Trapezoidal vertices must satisfy a <= b <= c <= d and a < d, got [$a, $b, $c, $d]"))
+            throw(
+            QuantileOrderError(
+                :trapezoidal,
+                [Float64(a), Float64(b), Float64(c), Float64(d)],
+                "Trapezoidal vertices must satisfy a <= b <= c <= d and a < d, got [$a, $b, $c, $d]"
+            )
+        )
         return new{T}(a, b, c, d)
     end
 end
@@ -1406,8 +1566,10 @@ function Trapezoidal(a::Real, b::Real, c::Real, d::Real)
 end
 
 function _trap_height(t::Trapezoidal)
-    return 2.0 / ((Float64(t.d) - Float64(t.a)) +
-                  (Float64(t.c) - Float64(t.b)))
+    return 2.0 / (
+        (Float64(t.d) - Float64(t.a)) +
+            (Float64(t.c) - Float64(t.b))
+    )
 end
 
 Distributions.params(t::Trapezoidal) = (t.a, t.b, t.c, t.d)
@@ -1500,11 +1662,17 @@ end
 
 Base.rand(rng::AbstractRNG, t::Trapezoidal) = Distributions.quantile(t, rand(rng))
 
-function _fit_trapezoidal(probs::Vector{Float64}, vals::Vector{Float64}, w::Vector{Float64},
-                          lower::Float64, upper::Float64)
+function _fit_trapezoidal(
+        probs::Vector{Float64}, vals::Vector{Float64}, w::Vector{Float64},
+        lower::Float64, upper::Float64
+    )
     (isfinite(lower) && isfinite(upper) && lower < upper) ||
-        throw(ElicitationFitError(:trapezoidal,
-                                  ":trapezoidal requires finite lower and upper support bounds, got [$lower, $upper]"))
+        throw(
+        ElicitationFitError(
+            :trapezoidal,
+            ":trapezoidal requires finite lower and upper support bounds, got [$lower, $upper]"
+        )
+    )
     span = upper - lower
     obj = let probs = probs, vals = vals, w = w, lo = lower, hi = upper, span = span
         theta -> begin
@@ -1515,8 +1683,10 @@ function _fit_trapezoidal(probs::Vector{Float64}, vals::Vector{Float64}, w::Vect
             return _cdf_ssq(Trapezoidal(lo, bt, ct, hi), probs, vals, w)
         end
     end
-    starts = [Float64[_logit(0.25), _logit(0.5)], Float64[_logit(0.4), _logit(0.2)],
-              Float64[_logit(0.5), _logit(0.01)], Float64[_logit(0.1), _logit(0.8)]]
+    starts = [
+        Float64[_logit(0.25), _logit(0.5)], Float64[_logit(0.4), _logit(0.2)],
+        Float64[_logit(0.5), _logit(0.01)], Float64[_logit(0.1), _logit(0.8)],
+    ]
     best, ssq = _optimise_2d(obj, starts)
     u1 = _expit(clamp(best[1], -30.0, 30.0))
     u2 = _expit(clamp(best[2], -30.0, 30.0))
@@ -1528,9 +1698,9 @@ function _fit_trapezoidal(probs::Vector{Float64}, vals::Vector{Float64}, w::Vect
     if tri_ssq < ssq
         m_tri = tri_p.mode
         return Trapezoidal(lower, m_tri, m_tri, upper), tri_ssq,
-               (; a=lower, b=m_tri, c=m_tri, d=upper)
+            (; a = lower, b = m_tri, c = m_tri, d = upper)
     end
-    return d_hat, ssq, (; a=lower, b=b_hat, c=c_hat, d=upper)
+    return d_hat, ssq, (; a = lower, b = b_hat, c = c_hat, d = upper)
 end
 
 # ==============================================================================
@@ -1547,20 +1717,24 @@ Generalises `Distributions.LogitNormal` to arbitrary finite bounds and adds accu
 adaptive-panel 32-point Gauss–Legendre `mean` and `var` without exporting a conflicting
 symbol.
 """
-struct BoundedLogitNormal{T<:Real} <: Distributions.ContinuousUnivariateDistribution
+struct BoundedLogitNormal{T <: Real} <: Distributions.ContinuousUnivariateDistribution
     μ::T
     σ::T
     lower::T
     upper::T
 
-    function BoundedLogitNormal{T}(μ::T, σ::T, lower::T, upper::T) where {T<:Real}
+    function BoundedLogitNormal{T}(μ::T, σ::T, lower::T, upper::T) where {T <: Real}
         isfinite(μ) ||
             throw(ArgumentError("BoundedLogitNormal location μ must be finite, got $μ"))
         (isfinite(σ) && σ > zero(T)) ||
             throw(ArgumentError("BoundedLogitNormal scale σ must be finite and > 0, got $σ"))
         (isfinite(lower) && isfinite(upper) && lower < upper) ||
-            throw(QuantileOrderError(:bounds, [Float64(lower), Float64(upper)],
-                                     "BoundedLogitNormal bounds must be finite with lower < upper, got [$lower, $upper]"))
+            throw(
+            QuantileOrderError(
+                :bounds, [Float64(lower), Float64(upper)],
+                "BoundedLogitNormal bounds must be finite with lower < upper, got [$lower, $upper]"
+            )
+        )
         return new{T}(μ, σ, lower, upper)
     end
 end
@@ -1594,7 +1768,7 @@ function Distributions.logpdf(d::BoundedLogitNormal, x::Real)
     dx_hi = hi - xf
     z = log(dx_lo) - log(dx_hi)
     return Float64(Distributions.logpdf(Normal(Float64(d.μ), Float64(d.σ)), z)) +
-           log(hi - lo) - log(dx_lo) - log(dx_hi)
+        log(hi - lo) - log(dx_lo) - log(dx_hi)
 end
 
 function Distributions.pdf(d::BoundedLogitNormal, x::Real)
@@ -1624,7 +1798,7 @@ end
 
 function _logitnormal_unit_moments(μ::Float64, σ::Float64)
     # Build adaptive panels on z ∈ [-10, 10] refined around transition z0 = -μ/σ
-    pts = collect(range(-10.0, 10.0; length=13))
+    pts = collect(range(-10.0, 10.0; length = 13))
     z0 = -μ / σ
     for mult in (-8.0, -4.0, -2.0, -1.0, 0.0, 1.0, 2.0, 4.0, 8.0)
         zp = z0 + mult / σ
@@ -1635,7 +1809,7 @@ function _logitnormal_unit_moments(μ::Float64, σ::Float64)
     sort!(pts)
     panels = Float64[pts[1]]
     for i in 2:length(pts)
-        if pts[i] - panels[end] > 1e-11
+        if pts[i] - panels[end] > 1.0e-11
             push!(panels, pts[i])
         end
     end
@@ -1645,11 +1819,11 @@ function _logitnormal_unit_moments(μ::Float64, σ::Float64)
     f1 = let μ = μ, σ = σ, inv_s2pi = inv_s2pi
         z -> _expit(μ + σ * z) * inv_s2pi * exp(-0.5 * z * z)
     end
-    m1 = _panel_integral(f1, panels; nodes=_GL32_NODES, weights=_GL32_WEIGHTS)
+    m1 = _panel_integral(f1, panels; nodes = _GL32_NODES, weights = _GL32_WEIGHTS)
     f2 = let μ = μ, σ = σ, m1 = m1, inv_s2pi = inv_s2pi
         z -> (_expit(μ + σ * z) - m1)^2 * inv_s2pi * exp(-0.5 * z * z)
     end
-    v = max(0.0, _panel_integral(f2, panels; nodes=_GL32_NODES, weights=_GL32_WEIGHTS))
+    v = max(0.0, _panel_integral(f2, panels; nodes = _GL32_NODES, weights = _GL32_WEIGHTS))
     return m1, v
 end
 
@@ -1669,18 +1843,28 @@ function Base.rand(rng::AbstractRNG, d::BoundedLogitNormal)
     return Float64(d.lower) + (Float64(d.upper) - Float64(d.lower)) * _expit(z)
 end
 
-function _fit_logitnormal(probs::Vector{Float64}, vals::Vector{Float64}, w::Vector{Float64},
-                          lower::Float64, upper::Float64)
+function _fit_logitnormal(
+        probs::Vector{Float64}, vals::Vector{Float64}, w::Vector{Float64},
+        lower::Float64, upper::Float64
+    )
     (isfinite(lower) && isfinite(upper) && lower < upper) ||
-        throw(ElicitationFitError(:logitnormal,
-                                  ":logitnormal requires finite lower and upper support bounds, got [$lower, $upper]"))
+        throw(
+        ElicitationFitError(
+            :logitnormal,
+            ":logitnormal requires finite lower and upper support bounds, got [$lower, $upper]"
+        )
+    )
     all(x -> lower < x < upper, vals) ||
-        throw(ElicitationFitError(:logitnormal,
-                                  "all quantile values must lie strictly inside ($lower, $upper)"))
+        throw(
+        ElicitationFitError(
+            :logitnormal,
+            "all quantile values must lie strictly inside ($lower, $upper)"
+        )
+    )
     z = Float64[log(v - lower) - log(upper - v) for v in vals]
     d_n, ssq, np = _fit_normal(probs, z, w)
     d_hat = BoundedLogitNormal(np.mean, np.sd, lower, upper)
-    return d_hat, ssq, (; mu=np.mean, sigma=np.sd, lower=lower, upper=upper)
+    return d_hat, ssq, (; mu = np.mean, sigma = np.sd, lower = lower, upper = upper)
 end
 
 # ==============================================================================
@@ -1703,12 +1887,12 @@ f(x) = \\sqrt{\\frac{2}{\\pi}} \\frac{1}{\\sigma_{\\mathrm{low}} + \\sigma_{\\ma
 Reduces identically to `Normal(mode, σ)` when `σ_low == σ_high == σ`. See also
 [`fit_split_normal`](@ref).
 """
-struct SplitNormal{T<:Real} <: Distributions.ContinuousUnivariateDistribution
+struct SplitNormal{T <: Real} <: Distributions.ContinuousUnivariateDistribution
     mode::T
     σ_low::T
     σ_high::T
 
-    function SplitNormal{T}(mode::T, σ_low::T, σ_high::T) where {T<:Real}
+    function SplitNormal{T}(mode::T, σ_low::T, σ_high::T) where {T <: Real}
         isfinite(mode) ||
             throw(ArgumentError("SplitNormal mode must be finite, got $mode"))
         (isfinite(σ_low) && σ_low > zero(T)) ||
@@ -1776,8 +1960,12 @@ function Distributions.quantile(d::SplitNormal, p::Real)
         return m + s1 * Float64(Distributions.quantile(Normal(), pf / (2.0 * pm)))
     else
         return m -
-               s2 * Float64(Distributions.quantile(Normal(),
-                                                   (1.0 - pf) / (2.0 * (1.0 - pm))))
+            s2 * Float64(
+            Distributions.quantile(
+                Normal(),
+                (1.0 - pf) / (2.0 * (1.0 - pm))
+            )
+        )
     end
 end
 
@@ -1827,27 +2015,37 @@ Accounts for the exact asymmetric probability mass split `p_m = σ_low / (σ_low
 at the mode so both `cdf(d, low) == (1 - C)/2` and `cdf(d, high) == (1 + C)/2` hold to
 machine precision (`< 1e-13`).
 """
-function fit_split_normal(low::Real, best::Real, high::Real;
-                          confidence::Real=0.80,
-                          expert::Union{Symbol,AbstractString}=:expert_1,
-                          variable::Union{Symbol,AbstractString}=:parameter)
+function fit_split_normal(
+        low::Real, best::Real, high::Real;
+        confidence::Real = 0.8,
+        expert::Union{Symbol, AbstractString} = :expert_1,
+        variable::Union{Symbol, AbstractString} = :parameter
+    )
     l = Float64(low)
     m = Float64(best)
     h = Float64(high)
     conf = Float64(confidence)
     (isfinite(l) && isfinite(m) && isfinite(h)) ||
-        throw(QuantileOrderError(:splitnormal, [l, m, h],
-                                 "low, best, and high must be finite, got [$l, $m, $h]"))
+        throw(
+        QuantileOrderError(
+            :splitnormal, [l, m, h],
+            "low, best, and high must be finite, got [$l, $m, $h]"
+        )
+    )
     (l < m < h) ||
-        throw(QuantileOrderError(:splitnormal, [l, m, h],
-                                 "fit_split_normal requires strictly ordered low < best < high, got [$l, $m, $h]"))
+        throw(
+        QuantileOrderError(
+            :splitnormal, [l, m, h],
+            "fit_split_normal requires strictly ordered low < best < high, got [$l, $m, $h]"
+        )
+    )
     (isfinite(conf) && 0.0 < conf < 1.0) ||
         throw(ArgumentError("confidence must lie strictly in (0, 1), got $confidence"))
 
     alpha = 0.5 * (1.0 - conf)
     d1 = m - l
     d2 = h - m
-    if isapprox(d1, d2; rtol=1e-14, atol=1e-15)
+    if isapprox(d1, d2; rtol = 1.0e-14, atol = 1.0e-15)
         z = -Float64(Distributions.quantile(Normal(), alpha))
         s1 = d1 / z
         s2 = d2 / z
@@ -1860,22 +2058,36 @@ function fit_split_normal(low::Real, best::Real, high::Real;
         u_lo = log(r_min)
         u_hi = log(r_max)
         # Shrink endpoints slightly away from vertical asymptotes where z1 or z2 == 0
-        eps_u = 1e-14 * (u_hi - u_lo)
+        eps_u = 1.0e-14 * (u_hi - u_lo)
         log_g = let alpha = alpha
             u -> begin
                 local r = exp(u)
-                local z1_r = -Float64(Distributions.quantile(Normal(),
-                                                             alpha * (1.0 + r) / (2.0 * r)))
-                local z2_r = -Float64(Distributions.quantile(Normal(),
-                                                             alpha * (1.0 + r) / 2.0))
+                local z1_r = -Float64(
+                    Distributions.quantile(
+                        Normal(),
+                        alpha * (1.0 + r) / (2.0 * r)
+                    )
+                )
+                local z2_r = -Float64(
+                    Distributions.quantile(
+                        Normal(),
+                        alpha * (1.0 + r) / 2.0
+                    )
+                )
                 return u + log(z1_r) - log(z2_r)
             end
         end
-        u_star = _bisect_monotone(log_g, u_lo + eps_u, u_hi - eps_u, log_target;
-                                  tol=1e-14, maxiter=120)
+        u_star = _bisect_monotone(
+            log_g, u_lo + eps_u, u_hi - eps_u, log_target;
+            tol = 1.0e-14, maxiter = 120
+        )
         r_star = exp(u_star)
-        z1 = -Float64(Distributions.quantile(Normal(),
-                                             alpha * (1.0 + r_star) / (2.0 * r_star)))
+        z1 = -Float64(
+            Distributions.quantile(
+                Normal(),
+                alpha * (1.0 + r_star) / (2.0 * r_star)
+            )
+        )
         z2 = -Float64(Distributions.quantile(Normal(), alpha * (1.0 + r_star) / 2.0))
         s1 = d1 / z1
         s2 = d2 / z2
@@ -1883,21 +2095,29 @@ function fit_split_normal(low::Real, best::Real, high::Real;
 
     d = SplitNormal(m, s1, s2)
     ssq = _cdf_ssq(d, Float64[alpha, 1.0 - alpha], Float64[l, h], Float64[1.0, 1.0])
-    params = (; mode=m, sigma_low=s1, sigma_high=s2, mean=Statistics.mean(d),
-              variance=Statistics.var(d), confidence=conf)
-    return FittedElicitation(Symbol(expert), Symbol(variable), :splitnormal, d, ssq, -Inf,
-                             Inf, params, Dict{Symbol,Float64}(:splitnormal => ssq),
-                             nothing)
+    params = (;
+        mode = m, sigma_low = s1, sigma_high = s2, mean = Statistics.mean(d),
+        variance = Statistics.var(d), confidence = conf,
+    )
+    return FittedElicitation(
+        Symbol(expert), Symbol(variable), :splitnormal, d, ssq, -Inf,
+        Inf, params, Dict{Symbol, Float64}(:splitnormal => ssq),
+        nothing
+    )
 end
 
 function fit_split_normal(est::IDEAEstimate)
-    return fit_split_normal(est.low, est.best, est.high; confidence=est.confidence,
-                            expert=est.expert, variable=est.variable)
+    return fit_split_normal(
+        est.low, est.best, est.high; confidence = est.confidence,
+        expert = est.expert, variable = est.variable
+    )
 end
 
 function fit_split_normal(est::RescaledIDEAEstimate)
-    return fit_split_normal(est.low, est.best, est.high; confidence=est.target_confidence,
-                            expert=est.expert, variable=est.variable)
+    return fit_split_normal(
+        est.low, est.best, est.high; confidence = est.target_confidence,
+        expert = est.expert, variable = est.variable
+    )
 end
 
 function _fit_splitnormal(probs::Vector{Float64}, vals::Vector{Float64}, w::Vector{Float64})
@@ -1908,27 +2128,39 @@ function _fit_splitnormal(probs::Vector{Float64}, vals::Vector{Float64}, w::Vect
             s1 = exp(clamp(theta[2], -25.0, 25.0))
             s2 = exp(clamp(theta[3], -25.0, 25.0))
             (isfinite(m) && isfinite(s1) && isfinite(s2) && s1 > 0.0 && s2 > 0.0) ||
-                return 1e12
+                return 1.0e12
             return _cdf_ssq(SplitNormal(m, s1, s2), probs, vals, w)
         end
     end
-    starts = Vector{Float64}[Float64[m0, log(s0), log(s0)],
-                             Float64[m0, log(max(s0 * 0.7, 1e-6)),
-                                     log(max(s0 * 1.3, 1e-6))],
-                             Float64[m0, log(max(s0 * 1.3, 1e-6)),
-                                     log(max(s0 * 0.7, 1e-6))]]
-    if length(probs) == 3 && isapprox(probs[1] + probs[3], 1.0; atol=1e-9) &&
-       vals[1] < vals[2] < vals[3]
-        f_sn = fit_split_normal(vals[1], vals[2], vals[3];
-                                confidence=probs[3] - probs[1])
-        push!(starts,
-              Float64[f_sn.params.mode, log(f_sn.params.sigma_low),
-                      log(f_sn.params.sigma_high)])
+    starts = Vector{Float64}[
+        Float64[m0, log(s0), log(s0)],
+        Float64[
+            m0, log(max(s0 * 0.7, 1.0e-6)),
+            log(max(s0 * 1.3, 1.0e-6)),
+        ],
+        Float64[
+            m0, log(max(s0 * 1.3, 1.0e-6)),
+            log(max(s0 * 0.7, 1.0e-6)),
+        ],
+    ]
+    if length(probs) == 3 && isapprox(probs[1] + probs[3], 1.0; atol = 1.0e-9) &&
+            vals[1] < vals[2] < vals[3]
+        f_sn = fit_split_normal(
+            vals[1], vals[2], vals[3];
+            confidence = probs[3] - probs[1]
+        )
+        push!(
+            starts,
+            Float64[
+                f_sn.params.mode, log(f_sn.params.sigma_low),
+                log(f_sn.params.sigma_high),
+            ]
+        )
     end
     best_x = copy(starts[1])
     best_f = obj(best_x)
-    nm_opts = Optim.Options(; iterations=4000, f_abstol=1e-15, x_abstol=1e-12)
-    bfgs_opts = Optim.Options(; iterations=1000, g_tol=1e-12, f_abstol=1e-15)
+    nm_opts = Optim.Options(; iterations = 4000, f_abstol = 1.0e-15, x_abstol = 1.0e-12)
+    bfgs_opts = Optim.Options(; iterations = 1000, g_tol = 1.0e-12, f_abstol = 1.0e-15)
     for x0 in starts
         f0 = obj(x0)
         isfinite(f0) || continue
@@ -1956,7 +2188,7 @@ function _fit_splitnormal(probs::Vector{Float64}, vals::Vector{Float64}, w::Vect
     s1_hat = exp(clamp(best_x[2], -25.0, 25.0))
     s2_hat = exp(clamp(best_x[3], -25.0, 25.0))
     d_hat = SplitNormal(m_hat, s1_hat, s2_hat)
-    return d_hat, best_f, (; mode=m_hat, sigma_low=s1_hat, sigma_high=s2_hat)
+    return d_hat, best_f, (; mode = m_hat, sigma_low = s1_hat, sigma_high = s2_hat)
 end
 
 # ==============================================================================
@@ -1977,12 +2209,14 @@ matching CRAN `mc2d::empiricalC` (Pouillot & Delignette-Muller 2010).
 - When `cumprobs === nothing`, constructs empirical cumulative probabilities from the
   sorted `values` (grouping any repeated values cleanly without point masses).
 """
-struct EmpiricalContinuous{T<:Real} <: Distributions.ContinuousUnivariateDistribution
+struct EmpiricalContinuous{T <: Real} <: Distributions.ContinuousUnivariateDistribution
     knots::Vector{T}
     cumprobs::Vector{T}
 
-    function EmpiricalContinuous{T}(knots::AbstractVector{<:Real},
-                                    cumprobs::AbstractVector{<:Real}) where {T<:Real}
+    function EmpiricalContinuous{T}(
+            knots::AbstractVector{<:Real},
+            cumprobs::AbstractVector{<:Real}
+        ) where {T <: Real}
         ks = T[T(x) for x in knots]
         ps = T[T(p) for p in cumprobs]
         length(ks) == length(ps) ||
@@ -1990,21 +2224,41 @@ struct EmpiricalContinuous{T<:Real} <: Distributions.ContinuousUnivariateDistrib
         length(ks) >= 2 ||
             throw(ArgumentError("EmpiricalContinuous requires at least 2 knots"))
         all(isfinite, ks) ||
-            throw(QuantileOrderError(:knots, Float64.(ks),
-                                     "EmpiricalContinuous knots must all be finite"))
+            throw(
+            QuantileOrderError(
+                :knots, Float64.(ks),
+                "EmpiricalContinuous knots must all be finite"
+            )
+        )
         all(isfinite, ps) ||
-            throw(QuantileOrderError(:cumprobs, Float64.(ps),
-                                     "EmpiricalContinuous cumprobs must all be finite"))
+            throw(
+            QuantileOrderError(
+                :cumprobs, Float64.(ps),
+                "EmpiricalContinuous cumprobs must all be finite"
+            )
+        )
         (ps[1] == zero(T) && ps[end] == one(T)) ||
-            throw(QuantileOrderError(:cumprobs, Float64.(ps),
-                                     "EmpiricalContinuous cumprobs must start at 0 and end at 1, got [$(ps[1]), ..., $(ps[end])]"))
+            throw(
+            QuantileOrderError(
+                :cumprobs, Float64.(ps),
+                "EmpiricalContinuous cumprobs must start at 0 and end at 1, got [$(ps[1]), ..., $(ps[end])]"
+            )
+        )
         for i in 2:length(ks)
             ks[i] > ks[i - 1] ||
-                throw(QuantileOrderError(:knots, Float64.(ks),
-                                         "EmpiricalContinuous knots must be strictly increasing, got $(ks[i - 1]) >= $(ks[i])"))
+                throw(
+                QuantileOrderError(
+                    :knots, Float64.(ks),
+                    "EmpiricalContinuous knots must be strictly increasing, got $(ks[i - 1]) >= $(ks[i])"
+                )
+            )
             ps[i] >= ps[i - 1] ||
-                throw(QuantileOrderError(:cumprobs, Float64.(ps),
-                                         "EmpiricalContinuous cumprobs must be nondecreasing, got $(ps[i - 1]) > $(ps[i])"))
+                throw(
+                QuantileOrderError(
+                    :cumprobs, Float64.(ps),
+                    "EmpiricalContinuous cumprobs must be nondecreasing, got $(ps[i - 1]) > $(ps[i])"
+                )
+            )
         end
         return new{T}(ks, ps)
     end
@@ -2017,11 +2271,19 @@ function _empirical_c_from_samples(lo::Float64, hi::Float64, values::AbstractVec
     all(isfinite, sv) ||
         throw(QuantileOrderError(:values, sv, "EmpiricalContinuous values must be finite"))
     (isfinite(lo) && isfinite(hi) && lo < hi) ||
-        throw(QuantileOrderError(:bounds, [lo, hi],
-                                 "EmpiricalContinuous bounds must be finite with min_val < max_val, got [$lo, $hi]"))
+        throw(
+        QuantileOrderError(
+            :bounds, [lo, hi],
+            "EmpiricalContinuous bounds must be finite with min_val < max_val, got [$lo, $hi]"
+        )
+    )
     (lo <= sv[1] && sv[end] <= hi) ||
-        throw(QuantileOrderError(:values, sv,
-                                 "EmpiricalContinuous values [$(sv[1]), $(sv[end])] must lie within [$lo, $hi]"))
+        throw(
+        QuantileOrderError(
+            :values, sv,
+            "EmpiricalContinuous values [$(sv[1]), $(sv[end])] must lie within [$lo, $hi]"
+        )
+    )
 
     # Group unique sorted values with cumulative counts
     uniq = Float64[sv[1]]
@@ -2089,17 +2351,27 @@ function _empirical_c_from_samples(lo::Float64, hi::Float64, values::AbstractVec
     return knots, cprobs
 end
 
-function EmpiricalContinuous(min_val::Real,
-                             max_val::Real,
-                             values::AbstractVector{<:Real},
-                             cumprobs::Union{Nothing,AbstractVector{<:Real}}=nothing)
-    T = float(promote_type(typeof(min_val), typeof(max_val), eltype(values),
-                           cumprobs === nothing ? Float64 : eltype(cumprobs)))
+function EmpiricalContinuous(
+        min_val::Real,
+        max_val::Real,
+        values::AbstractVector{<:Real},
+        cumprobs::Union{Nothing, AbstractVector{<:Real}} = nothing
+    )
+    T = float(
+        promote_type(
+            typeof(min_val), typeof(max_val), eltype(values),
+            cumprobs === nothing ? Float64 : eltype(cumprobs)
+        )
+    )
     lo = Float64(min_val)
     hi = Float64(max_val)
     (isfinite(lo) && isfinite(hi) && lo < hi) ||
-        throw(QuantileOrderError(:bounds, [lo, hi],
-                                 "EmpiricalContinuous bounds must be finite with min_val < max_val, got [$lo, $hi]"))
+        throw(
+        QuantileOrderError(
+            :bounds, [lo, hi],
+            "EmpiricalContinuous bounds must be finite with min_val < max_val, got [$lo, $hi]"
+        )
+    )
     if cumprobs === nothing
         ks, ps = _empirical_c_from_samples(lo, hi, values)
         return EmpiricalContinuous{T}(ks, ps)
@@ -2114,30 +2386,58 @@ function EmpiricalContinuous(min_val::Real,
     all(isfinite, vs) ||
         throw(QuantileOrderError(:values, vs, "EmpiricalContinuous values must be finite"))
     all(p -> isfinite(p) && 0.0 <= p <= 1.0, ps) ||
-        throw(QuantileOrderError(:cumprobs, ps,
-                                 "EmpiricalContinuous cumprobs must lie in [0, 1]"))
+        throw(
+        QuantileOrderError(
+            :cumprobs, ps,
+            "EmpiricalContinuous cumprobs must lie in [0, 1]"
+        )
+    )
     for i in 2:length(vs)
         vs[i] >= vs[i - 1] ||
-            throw(QuantileOrderError(:values, vs,
-                                     "EmpiricalContinuous values must be nondecreasing"))
+            throw(
+            QuantileOrderError(
+                :values, vs,
+                "EmpiricalContinuous values must be nondecreasing"
+            )
+        )
         ps[i] >= ps[i - 1] ||
-            throw(QuantileOrderError(:cumprobs, ps,
-                                     "EmpiricalContinuous cumprobs must be nondecreasing"))
+            throw(
+            QuantileOrderError(
+                :cumprobs, ps,
+                "EmpiricalContinuous cumprobs must be nondecreasing"
+            )
+        )
         if vs[i] == vs[i - 1] && ps[i] != ps[i - 1]
-            throw(QuantileOrderError(:values, vs,
-                                     "duplicate value $(vs[i]) with distinct cumprobs ($(ps[i - 1]), $(ps[i])) violates continuity"))
+            throw(
+                QuantileOrderError(
+                    :values, vs,
+                    "duplicate value $(vs[i]) with distinct cumprobs ($(ps[i - 1]), $(ps[i])) violates continuity"
+                )
+            )
         end
     end
     (lo <= vs[1] && vs[end] <= hi) ||
-        throw(QuantileOrderError(:values, vs,
-                                 "EmpiricalContinuous values [$(vs[1]), $(vs[end])] must lie within [$lo, $hi]"))
+        throw(
+        QuantileOrderError(
+            :values, vs,
+            "EmpiricalContinuous values [$(vs[1]), $(vs[end])] must lie within [$lo, $hi]"
+        )
+    )
     if vs[1] == lo && ps[1] != 0.0
-        throw(QuantileOrderError(:cumprobs, ps,
-                                 "cumulative probability at min_val ($lo) must be 0.0, got $(ps[1])"))
+        throw(
+            QuantileOrderError(
+                :cumprobs, ps,
+                "cumulative probability at min_val ($lo) must be 0.0, got $(ps[1])"
+            )
+        )
     end
     if vs[end] == hi && ps[end] != 1.0
-        throw(QuantileOrderError(:cumprobs, ps,
-                                 "cumulative probability at max_val ($hi) must be 1.0, got $(ps[end])"))
+        throw(
+            QuantileOrderError(
+                :cumprobs, ps,
+                "cumulative probability at max_val ($hi) must be 1.0, got $(ps[end])"
+            )
+        )
     end
 
     ks_out = Float64[]
@@ -2159,9 +2459,11 @@ function EmpiricalContinuous(min_val::Real,
     return EmpiricalContinuous{T}(ks_out, ps_out)
 end
 
-function EmpiricalContinuous(samples::AbstractVector{<:Real};
-                             lower::Union{Nothing,Real}=nothing,
-                             upper::Union{Nothing,Real}=nothing)
+function EmpiricalContinuous(
+        samples::AbstractVector{<:Real};
+        lower::Union{Nothing, Real} = nothing,
+        upper::Union{Nothing, Real} = nothing
+    )
     isempty(samples) &&
         throw(ArgumentError("samples must be non-empty for EmpiricalContinuous"))
     lo = lower === nothing ? minimum(samples) : lower
@@ -2200,7 +2502,7 @@ function Distributions.cdf(d::EmpiricalContinuous, x::Real)
     k = clamp(searchsortedlast(d.knots, xf), 1, length(d.knots) - 1)
     t = (xf - Float64(d.knots[k])) / (Float64(d.knots[k + 1]) - Float64(d.knots[k]))
     return Float64(d.cumprobs[k]) +
-           t * (Float64(d.cumprobs[k + 1]) - Float64(d.cumprobs[k]))
+        t * (Float64(d.cumprobs[k + 1]) - Float64(d.cumprobs[k]))
 end
 
 function Distributions.quantile(d::EmpiricalContinuous, p::Real)
@@ -2241,14 +2543,20 @@ end
 
 Base.rand(rng::AbstractRNG, d::EmpiricalContinuous) = Distributions.quantile(d, rand(rng))
 
-function _fit_empirical(probs::Vector{Float64}, vals::Vector{Float64}, w::Vector{Float64},
-                        lower::Float64, upper::Float64)
+function _fit_empirical(
+        probs::Vector{Float64}, vals::Vector{Float64}, w::Vector{Float64},
+        lower::Float64, upper::Float64
+    )
     (isfinite(lower) && isfinite(upper) && lower < upper) ||
-        throw(ElicitationFitError(:empirical,
-                                  ":empirical requires finite lower and upper support bounds, got [$lower, $upper]"))
+        throw(
+        ElicitationFitError(
+            :empirical,
+            ":empirical requires finite lower and upper support bounds, got [$lower, $upper]"
+        )
+    )
     d = EmpiricalContinuous(lower, upper, vals, probs)
     ssq = _cdf_ssq(d, probs, vals, w)
-    return d, ssq, (; knots=copy(d.knots), cumprobs=copy(d.cumprobs))
+    return d, ssq, (; knots = copy(d.knots), cumprobs = copy(d.cumprobs))
 end
 
 # ==============================================================================
@@ -2267,13 +2575,15 @@ Delignette-Muller 2010).
 - When `weights` is omitted, assigns equal weight to every observation so probabilities
   equal exact empirical frequencies.
 """
-struct EmpiricalDiscrete{T<:Real} <: Distributions.DiscreteUnivariateDistribution
+struct EmpiricalDiscrete{T <: Real} <: Distributions.DiscreteUnivariateDistribution
     values::Vector{T}
     probs::Vector{Float64}
     cumprobs::Vector{Float64}
 
-    function EmpiricalDiscrete{T}(values::AbstractVector{<:Real},
-                                  weights::AbstractVector{<:Real}) where {T<:Real}
+    function EmpiricalDiscrete{T}(
+            values::AbstractVector{<:Real},
+            weights::AbstractVector{<:Real}
+        ) where {T <: Real}
         isempty(values) &&
             throw(ArgumentError("EmpiricalDiscrete requires at least 1 value"))
         length(values) == length(weights) ||
@@ -2310,8 +2620,10 @@ struct EmpiricalDiscrete{T<:Real} <: Distributions.DiscreteUnivariateDistributio
     end
 end
 
-function EmpiricalDiscrete(values::AbstractVector{<:Real},
-                           weights::AbstractVector{<:Real})
+function EmpiricalDiscrete(
+        values::AbstractVector{<:Real},
+        weights::AbstractVector{<:Real}
+    )
     T = eltype(values)
     return EmpiricalDiscrete{T}(values, weights)
 end

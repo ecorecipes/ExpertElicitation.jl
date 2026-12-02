@@ -35,19 +35,21 @@ struct ElicitationQuestion
     target_confidence::Float64
     scale::Symbol
     is_seed::Bool
-    realization::Union{Nothing,Float64}
+    realization::Union{Nothing, Float64}
     notes::String
 
-    function ElicitationQuestion(id::Union{Symbol,AbstractString},
-                                 prompt::AbstractString;
-                                 units::AbstractString="",
-                                 lower::Real=-Inf,
-                                 upper::Real=Inf,
-                                 target_confidence::Real=0.80,
-                                 scale::Symbol=:linear,
-                                 is_seed::Bool=false,
-                                 realization::Union{Nothing,Real}=nothing,
-                                 notes::AbstractString="")
+    function ElicitationQuestion(
+            id::Union{Symbol, AbstractString},
+            prompt::AbstractString;
+            units::AbstractString = "",
+            lower::Real = -Inf,
+            upper::Real = Inf,
+            target_confidence::Real = 0.8,
+            scale::Symbol = :linear,
+            is_seed::Bool = false,
+            realization::Union{Nothing, Real} = nothing,
+            notes::AbstractString = ""
+        )
         id_str = strip(String(id))
         !isempty(id_str) || throw(ArgumentError("question id must be non-empty"))
         p_str = strip(String(prompt))
@@ -55,8 +57,12 @@ struct ElicitationQuestion
         lo = Float64(lower)
         hi = Float64(upper)
         (!isnan(lo) && !isnan(hi) && lo < hi) ||
-            throw(QuantileOrderError(:bounds, [lo, hi],
-                                     "question bounds must satisfy lower < upper, got [$lo, $hi]"))
+            throw(
+            QuantileOrderError(
+                :bounds, [lo, hi],
+                "question bounds must satisfy lower < upper, got [$lo, $hi]"
+            )
+        )
         tc = Float64(target_confidence)
         (isfinite(tc) && 0.0 < tc < 1.0) ||
             throw(ArgumentError("target_confidence must lie strictly in (0, 1), got $target_confidence"))
@@ -74,12 +80,18 @@ struct ElicitationQuestion
             isfinite(r) ||
                 throw(ArgumentError("realization must be finite, got $realization"))
             (lo <= r <= hi) ||
-                throw(QuantileOrderError(:realization, [lo, r, hi],
-                                         "realization $r lies outside question bounds [$lo, $hi]"))
+                throw(
+                QuantileOrderError(
+                    :realization, [lo, r, hi],
+                    "realization $r lies outside question bounds [$lo, $hi]"
+                )
+            )
             r
         end
-        return new(Symbol(id_str), String(prompt), String(units), lo, hi, tc, sc, is_seed,
-                   real_val, String(notes))
+        return new(
+            Symbol(id_str), String(prompt), String(units), lo, hi, tc, sc, is_seed,
+            real_val, String(notes)
+        )
     end
 end
 
@@ -94,18 +106,20 @@ facilitator feedback reports ([`facilitator_feedback_report`](@ref)).
 """
 struct ExpertProfile
     id::Symbol
-    alias::Union{Nothing,String}
+    alias::Union{Nothing, String}
     domain::String
     notes::String
 
-    function ExpertProfile(id::Union{Symbol,AbstractString};
-                           alias::Union{Nothing,AbstractString}=nothing,
-                           domain::AbstractString="",
-                           notes::AbstractString="")
+    function ExpertProfile(
+            id::Union{Symbol, AbstractString};
+            alias::Union{Nothing, AbstractString} = nothing,
+            domain::AbstractString = "",
+            notes::AbstractString = ""
+        )
         id_str = strip(String(id))
         !isempty(id_str) || throw(ArgumentError("expert id must be non-empty"))
         al = alias === nothing ? nothing :
-             (isempty(strip(String(alias))) ? nothing : String(strip(String(alias))))
+            (isempty(strip(String(alias))) ? nothing : String(strip(String(alias))))
         return new(Symbol(id_str), al, String(domain), String(notes))
     end
 end
@@ -119,6 +133,7 @@ function _next_expert_alias(used::Set{String})
         end
         k += 1
     end
+    return
 end
 
 """
@@ -141,15 +156,19 @@ struct ElicitationWorkshop
     questions::Vector{ElicitationQuestion}
     experts::Vector{ExpertProfile}
     responses::Vector{IDEAEstimate}
-    rationales::Dict{Tuple{Symbol,Symbol,Int},String}
-    metadata::Dict{String,String}
+    rationales::Dict{Tuple{Symbol, Symbol, Int}, String}
+    metadata::Dict{String, String}
 
-    function ElicitationWorkshop(title::AbstractString,
-                                 questions::AbstractVector{ElicitationQuestion};
-                                 experts::AbstractVector{ExpertProfile}=ExpertProfile[],
-                                 protocol::Union{Symbol,AbstractString}=:IDEA,
-                                 metadata::AbstractDict{<:AbstractString,<:AbstractString}=Dict{String,
-                                                                                                String}())
+    function ElicitationWorkshop(
+            title::AbstractString,
+            questions::AbstractVector{ElicitationQuestion};
+            experts::AbstractVector{ExpertProfile} = ExpertProfile[],
+            protocol::Union{Symbol, AbstractString} = :IDEA,
+            metadata::AbstractDict{<:AbstractString, <:AbstractString} = Dict{
+                String,
+                String,
+            }()
+        )
         t_str = strip(String(title))
         !isempty(t_str) || throw(ArgumentError("workshop title must be non-empty"))
         isempty(questions) &&
@@ -178,12 +197,14 @@ struct ElicitationWorkshop
             else
                 e.alias
             end
-            push!(exps, ExpertProfile(e.id; alias=al, domain=e.domain, notes=e.notes))
+            push!(exps, ExpertProfile(e.id; alias = al, domain = e.domain, notes = e.notes))
         end
 
-        meta = Dict{String,String}(String(k) => String(v) for (k, v) in pairs(metadata))
-        return new(String(title), Symbol(protocol), qs, exps, IDEAEstimate[],
-                   Dict{Tuple{Symbol,Symbol,Int},String}(), meta)
+        meta = Dict{String, String}(String(k) => String(v) for (k, v) in pairs(metadata))
+        return new(
+            String(title), Symbol(protocol), qs, exps, IDEAEstimate[],
+            Dict{Tuple{Symbol, Symbol, Int}, String}(), meta
+        )
     end
 end
 
@@ -203,27 +224,41 @@ function _ensure_expert!(ws::ElicitationWorkshop, expert_id::Symbol)
         e.alias !== nothing && push!(used_aliases, e.alias)
     end
     al = _next_expert_alias(used_aliases)
-    prof = ExpertProfile(expert_id; alias=al)
+    prof = ExpertProfile(expert_id; alias = al)
     push!(ws.experts, prof)
     return prof
 end
 
 function _validate_and_normalize_response(q::ElicitationQuestion, est::IDEAEstimate)
     (est.low >= q.lower && est.high <= q.upper) ||
-        throw(QuantileOrderError(:bounds, [est.low, est.high],
-                                 "response [$(est.low), $(est.high)] for :$(q.id) lies outside question bounds [$(q.lower), $(q.upper)]"))
+        throw(
+        QuantileOrderError(
+            :bounds, [est.low, est.high],
+            "response [$(est.low), $(est.high)] for :$(q.id) lies outside question bounds [$(q.lower), $(q.upper)]"
+        )
+    )
     if isfinite(est.lower) && isfinite(q.lower) && est.lower != q.lower
-        throw(QuantileOrderError(:bounds, [est.lower, q.lower],
-                                 "response lower bound $(est.lower) does not match question :$(q.id) lower bound $(q.lower)"))
+        throw(
+            QuantileOrderError(
+                :bounds, [est.lower, q.lower],
+                "response lower bound $(est.lower) does not match question :$(q.id) lower bound $(q.lower)"
+            )
+        )
     end
     if isfinite(est.upper) && isfinite(q.upper) && est.upper != q.upper
-        throw(QuantileOrderError(:bounds, [est.upper, q.upper],
-                                 "response upper bound $(est.upper) does not match question :$(q.id) upper bound $(q.upper)"))
+        throw(
+            QuantileOrderError(
+                :bounds, [est.upper, q.upper],
+                "response upper bound $(est.upper) does not match question :$(q.id) upper bound $(q.upper)"
+            )
+        )
     end
     eff_lo = isfinite(est.lower) ? est.lower : q.lower
     eff_hi = isfinite(est.upper) ? est.upper : q.upper
-    return IDEAEstimate(est.low, est.high, est.best, est.confidence; expert=est.expert,
-                        round=est.round, lower=eff_lo, upper=eff_hi, variable=est.variable)
+    return IDEAEstimate(
+        est.low, est.high, est.best, est.confidence; expert = est.expert,
+        round = est.round, lower = eff_lo, upper = eff_hi, variable = est.variable
+    )
 end
 
 """
@@ -241,10 +276,12 @@ Validate and record an expert's [`IDEAEstimate`](@ref) (and optional qualitative
 - Throws `ArgumentError` if a response already exists for `(est.expert, est.variable,
   est.round)` unless `overwrite = true`.
 """
-function record_response!(ws::ElicitationWorkshop,
-                          est::IDEAEstimate;
-                          rationale::AbstractString="",
-                          overwrite::Bool=false)
+function record_response!(
+        ws::ElicitationWorkshop,
+        est::IDEAEstimate;
+        rationale::AbstractString = "",
+        overwrite::Bool = false
+    )
     q = _find_question(ws, est.variable)
     q === nothing &&
         throw(ArgumentError("unknown question :$(est.variable) in workshop \"$(ws.title)\""))
@@ -254,7 +291,7 @@ function record_response!(ws::ElicitationWorkshop,
     for i in eachindex(ws.responses)
         r = ws.responses[i]
         if r.expert === norm_est.expert && r.variable === norm_est.variable &&
-           r.round == norm_est.round
+                r.round == norm_est.round
             existing_idx = i
             break
         end
@@ -280,10 +317,12 @@ function record_response!(ws::ElicitationWorkshop,
     return ws
 end
 
-function _filter_responses(responses::AbstractVector{IDEAEstimate};
-                           question::Union{Nothing,Symbol,AbstractString}=nothing,
-                           round::Union{Nothing,Integer,Symbol}=nothing,
-                           expert::Union{Nothing,Symbol,AbstractString}=nothing)
+function _filter_responses(
+        responses::AbstractVector{IDEAEstimate};
+        question::Union{Nothing, Symbol, AbstractString} = nothing,
+        round::Union{Nothing, Integer, Symbol} = nothing,
+        expert::Union{Nothing, Symbol, AbstractString} = nothing
+    )
     q_sym = question === nothing ? nothing : Symbol(question)
     e_sym = expert === nothing ? nothing : Symbol(expert)
 
@@ -301,7 +340,7 @@ function _filter_responses(responses::AbstractVector{IDEAEstimate};
         rv >= 1 || throw(ArgumentError("round must be >= 1 or :latest, got $round"))
         return IDEAEstimate[r for r in base if r.round == rv]
     elseif round === :latest
-        best_round = Dict{Tuple{Symbol,Symbol},Int}()
+        best_round = Dict{Tuple{Symbol, Symbol}, Int}()
         for r in base
             k = (r.expert, r.variable)
             prev = get(best_round, k, 0)
@@ -309,8 +348,10 @@ function _filter_responses(responses::AbstractVector{IDEAEstimate};
                 best_round[k] = r.round
             end
         end
-        return IDEAEstimate[r
-                            for r in base if r.round == best_round[(r.expert, r.variable)]]
+        return IDEAEstimate[
+            r
+                for r in base if r.round == best_round[(r.expert, r.variable)]
+        ]
     else
         throw(ArgumentError("round must be nothing, an Integer >= 1, or :latest, got $round"))
     end
@@ -324,10 +365,12 @@ Query recorded responses from `ws`, optionally filtered by `question`, `round` (
 round number or `:latest` to select each expert's most recent round per question), and
 `expert`.
 """
-function workshop_responses(ws::ElicitationWorkshop;
-                            question::Union{Nothing,Symbol,AbstractString}=nothing,
-                            round::Union{Nothing,Integer,Symbol}=nothing,
-                            expert::Union{Nothing,Symbol,AbstractString}=nothing)
+function workshop_responses(
+        ws::ElicitationWorkshop;
+        question::Union{Nothing, Symbol, AbstractString} = nothing,
+        round::Union{Nothing, Integer, Symbol} = nothing,
+        expert::Union{Nothing, Symbol, AbstractString} = nothing
+    )
     return _filter_responses(ws.responses; question, round, expert)
 end
 
@@ -457,10 +500,12 @@ Write an RFC-4180 CSV IDEA questionnaire template for `ws` with columns
 - If `expert === nothing` and `ws.experts` is non-empty, writes rows for every registered
   expert and question; otherwise writes one row per question with a blank `expert` column.
 """
-function write_idea_template_csv(path::AbstractString,
-                                 ws::ElicitationWorkshop;
-                                 round::Integer=1,
-                                 expert::Union{Nothing,Symbol,AbstractString}=nothing)
+function write_idea_template_csv(
+        path::AbstractString,
+        ws::ElicitationWorkshop;
+        round::Integer = 1,
+        expert::Union{Nothing, Symbol, AbstractString} = nothing
+    )
     rv = Int(round)
     rv >= 1 || throw(ArgumentError("round must be >= 1, got $round"))
     exp_list = if expert !== nothing
@@ -470,15 +515,19 @@ function write_idea_template_csv(path::AbstractString,
     else
         String[""]
     end
-    header = String["expert", "question_id", "round", "prompt", "units", "lower", "upper",
-                    "low", "high", "best", "confidence", "rationale"]
+    header = String[
+        "expert", "question_id", "round", "prompt", "units", "lower", "upper",
+        "low", "high", "best", "confidence", "rationale",
+    ]
     open(String(path), "w") do io
         _csv_write_row(io, header)
         for exp_str in exp_list
             for q in ws.questions
-                row = String[exp_str, String(q.id), string(rv), q.prompt, q.units,
-                             _format_bound(q.lower), _format_bound(q.upper), "", "", "", "",
-                             ""]
+                row = String[
+                    exp_str, String(q.id), string(rv), q.prompt, q.units,
+                    _format_bound(q.lower), _format_bound(q.upper), "", "", "", "",
+                    "",
+                ]
                 _csv_write_row(io, row)
             end
         end
@@ -486,12 +535,16 @@ function write_idea_template_csv(path::AbstractString,
     return String(path)
 end
 
-function _read_idea_csv_with_rationales(path::AbstractString;
-                                        questions::Union{Nothing,
-                                                         AbstractVector{ElicitationQuestion}}=nothing,
-                                        default_confidence::Real=0.80,
-                                        default_round::Integer=1,
-                                        strict::Bool=true)
+function _read_idea_csv_with_rationales(
+        path::AbstractString;
+        questions::Union{
+            Nothing,
+            AbstractVector{ElicitationQuestion},
+        } = nothing,
+        default_confidence::Real = 0.8,
+        default_round::Integer = 1,
+        strict::Bool = true
+    )
     def_conf = Float64(default_confidence)
     (isfinite(def_conf) && 0.0 < def_conf < 1.0) ||
         throw(ArgumentError("default_confidence must lie strictly in (0, 1), got $default_confidence"))
@@ -504,7 +557,7 @@ function _read_idea_csv_with_rationales(path::AbstractString;
     isempty(rows) && throw(ArgumentError("CSV file \"$path\" is empty"))
 
     header = [lowercase(strip(h)) for h in rows[1]]
-    col_idx = Dict{String,Int}()
+    col_idx = Dict{String, Int}()
     for (j, h) in enumerate(header)
         col_idx[h] = j
     end
@@ -523,7 +576,7 @@ function _read_idea_csv_with_rationales(path::AbstractString;
     (idx_low > 0 && idx_high > 0 && idx_best > 0) ||
         throw(ArgumentError("CSV file \"$path\" must contain columns `low`, `high`, and `best`"))
 
-    q_map = Dict{Symbol,ElicitationQuestion}()
+    q_map = Dict{Symbol, ElicitationQuestion}()
     if questions !== nothing
         for q in questions
             q_map[q.id] = q
@@ -583,8 +636,10 @@ function _read_idea_csv_with_rationales(path::AbstractString;
         v_lo = _parse_bound(get_cell(idx_lower), def_lo)
         v_hi = _parse_bound(get_cell(idx_upper), def_hi)
 
-        est = IDEAEstimate(v_low, v_high, v_best, v_conf; expert=exp_sym, round=v_rnd,
-                           lower=v_lo, upper=v_hi, variable=var_sym)
+        est = IDEAEstimate(
+            v_low, v_high, v_best, v_conf; expert = exp_sym, round = v_rnd,
+            lower = v_lo, upper = v_hi, variable = var_sym
+        )
         rat = idx_rat > 0 && idx_rat <= length(row) ? String(strip(row[idx_rat])) : ""
         push!(estimates, est)
         push!(rationales, rat)
@@ -602,14 +657,20 @@ Parse expert four-step IDEA responses from an RFC-4180 CSV file into a validated
 When `strict = false`, completely blank unanswered template rows (empty `low`, `high`, and
 `best`) are skipped cleanly while partially filled or invalid rows still raise typed errors.
 """
-function read_idea_responses_csv(path::AbstractString;
-                                 questions::Union{Nothing,
-                                                  AbstractVector{ElicitationQuestion}}=nothing,
-                                 default_confidence::Real=0.80,
-                                 default_round::Integer=1,
-                                 strict::Bool=true)
-    estimates, _ = _read_idea_csv_with_rationales(path; questions, default_confidence,
-                                                  default_round, strict)
+function read_idea_responses_csv(
+        path::AbstractString;
+        questions::Union{
+            Nothing,
+            AbstractVector{ElicitationQuestion},
+        } = nothing,
+        default_confidence::Real = 0.8,
+        default_round::Integer = 1,
+        strict::Bool = true
+    )
+    estimates, _ = _read_idea_csv_with_rationales(
+        path; questions, default_confidence,
+        default_round, strict
+    )
     return estimates
 end
 
@@ -621,19 +682,25 @@ Import IDEA responses and qualitative rationales from an RFC-4180 CSV file into 
 validating every row against `ws.questions` before mutating `ws`. Returns the number of
 imported responses.
 """
-function import_idea_csv!(ws::ElicitationWorkshop,
-                          path::AbstractString;
-                          default_confidence::Real=0.80,
-                          default_round::Integer=1,
-                          strict::Bool=true,
-                          overwrite::Bool=false)
-    estimates, rationales = _read_idea_csv_with_rationales(path; questions=ws.questions,
-                                                           default_confidence,
-                                                           default_round, strict)
+function import_idea_csv!(
+        ws::ElicitationWorkshop,
+        path::AbstractString;
+        default_confidence::Real = 0.8,
+        default_round::Integer = 1,
+        strict::Bool = true,
+        overwrite::Bool = false
+    )
+    estimates, rationales = _read_idea_csv_with_rationales(
+        path; questions = ws.questions,
+        default_confidence,
+        default_round, strict
+    )
     # Pre-validate every row so a later bad row never partially mutates `ws`
-    seen_keys = Set{Tuple{Symbol,Symbol,Int}}()
-    existing_keys = Set{Tuple{Symbol,Symbol,Int}}((r.expert, r.variable, r.round)
-                                                  for r in ws.responses)
+    seen_keys = Set{Tuple{Symbol, Symbol, Int}}()
+    existing_keys = Set{Tuple{Symbol, Symbol, Int}}(
+        (r.expert, r.variable, r.round)
+            for r in ws.responses
+    )
     for est in estimates
         q = _find_question(ws, est.variable)
         q === nothing &&
@@ -646,7 +713,7 @@ function import_idea_csv!(ws::ElicitationWorkshop,
         push!(seen_keys, k)
     end
     for i in eachindex(estimates)
-        record_response!(ws, estimates[i]; rationale=rationales[i], overwrite)
+        record_response!(ws, estimates[i]; rationale = rationales[i], overwrite)
     end
     return length(estimates)
 end
@@ -658,38 +725,50 @@ end
 Export recorded IDEA responses from a workshop (including question prompts, units, and
 qualitative rationales) or a vector of [`IDEAEstimate`](@ref)s to an RFC-4180 CSV file.
 """
-function write_idea_responses_csv(path::AbstractString,
-                                  ws::ElicitationWorkshop;
-                                  round::Union{Nothing,Integer,Symbol}=nothing)
+function write_idea_responses_csv(
+        path::AbstractString,
+        ws::ElicitationWorkshop;
+        round::Union{Nothing, Integer, Symbol} = nothing
+    )
     resps = workshop_responses(ws; round)
-    q_map = Dict{Symbol,ElicitationQuestion}(q.id => q for q in ws.questions)
-    header = String["expert", "question_id", "round", "prompt", "units", "lower", "upper",
-                    "low", "high", "best", "confidence", "rationale"]
+    q_map = Dict{Symbol, ElicitationQuestion}(q.id => q for q in ws.questions)
+    header = String[
+        "expert", "question_id", "round", "prompt", "units", "lower", "upper",
+        "low", "high", "best", "confidence", "rationale",
+    ]
     open(String(path), "w") do io
         _csv_write_row(io, header)
         for r in resps
             q = q_map[r.variable]
             rat = get(ws.rationales, (r.expert, r.variable, r.round), "")
-            row = String[String(r.expert), String(r.variable), string(r.round), q.prompt,
-                         q.units, _format_bound(r.lower), _format_bound(r.upper),
-                         string(r.low), string(r.high), string(r.best),
-                         string(r.confidence), rat]
+            row = String[
+                String(r.expert), String(r.variable), string(r.round), q.prompt,
+                q.units, _format_bound(r.lower), _format_bound(r.upper),
+                string(r.low), string(r.high), string(r.best),
+                string(r.confidence), rat,
+            ]
             _csv_write_row(io, row)
         end
     end
     return String(path)
 end
 
-function write_idea_responses_csv(path::AbstractString,
-                                  estimates::AbstractVector{IDEAEstimate})
-    header = String["expert", "question_id", "round", "lower", "upper", "low", "high",
-                    "best", "confidence"]
+function write_idea_responses_csv(
+        path::AbstractString,
+        estimates::AbstractVector{IDEAEstimate}
+    )
+    header = String[
+        "expert", "question_id", "round", "lower", "upper", "low", "high",
+        "best", "confidence",
+    ]
     open(String(path), "w") do io
         _csv_write_row(io, header)
         for r in estimates
-            row = String[String(r.expert), String(r.variable), string(r.round),
-                         _format_bound(r.lower), _format_bound(r.upper), string(r.low),
-                         string(r.high), string(r.best), string(r.confidence)]
+            row = String[
+                String(r.expert), String(r.variable), string(r.round),
+                _format_bound(r.lower), _format_bound(r.upper), string(r.low),
+                string(r.high), string(r.best), string(r.confidence),
+            ]
             _csv_write_row(io, row)
         end
     end
@@ -724,43 +803,57 @@ realizations, participant profiles and aliases, multi-round responses, qualitati
 rationales, and metadata) to a lossless JSON file compatible with both `JSON` v0.21 and v1.x.
 """
 function write_workshop_json(path::AbstractString, ws::ElicitationWorkshop)
-    q_dicts = Dict{String,Any}[]
+    q_dicts = Dict{String, Any}[]
     for q in ws.questions
-        push!(q_dicts,
-              Dict{String,Any}("id" => String(q.id), "prompt" => q.prompt,
-                               "units" => q.units, "lower" => _json_encode_float(q.lower),
-                               "upper" => _json_encode_float(q.upper),
-                               "target_confidence" => q.target_confidence,
-                               "scale" => String(q.scale), "is_seed" => q.is_seed,
-                               "realization" =>
-                                   q.realization === nothing ? nothing :
-                                   _json_encode_float(q.realization),
-                               "notes" => q.notes))
+        push!(
+            q_dicts,
+            Dict{String, Any}(
+                "id" => String(q.id), "prompt" => q.prompt,
+                "units" => q.units, "lower" => _json_encode_float(q.lower),
+                "upper" => _json_encode_float(q.upper),
+                "target_confidence" => q.target_confidence,
+                "scale" => String(q.scale), "is_seed" => q.is_seed,
+                "realization" =>
+                    q.realization === nothing ? nothing :
+                    _json_encode_float(q.realization),
+                "notes" => q.notes
+            )
+        )
     end
-    e_dicts = Dict{String,Any}[]
+    e_dicts = Dict{String, Any}[]
     for e in ws.experts
-        push!(e_dicts,
-              Dict{String,Any}("id" => String(e.id), "alias" => e.alias,
-                               "domain" => e.domain, "notes" => e.notes))
+        push!(
+            e_dicts,
+            Dict{String, Any}(
+                "id" => String(e.id), "alias" => e.alias,
+                "domain" => e.domain, "notes" => e.notes
+            )
+        )
     end
-    r_dicts = Dict{String,Any}[]
+    r_dicts = Dict{String, Any}[]
     for r in ws.responses
         rat = get(ws.rationales, (r.expert, r.variable, r.round), "")
-        push!(r_dicts,
-              Dict{String,Any}("expert" => String(r.expert),
-                               "variable" => String(r.variable), "round" => r.round,
-                               "low" => _json_encode_float(r.low),
-                               "high" => _json_encode_float(r.high),
-                               "best" => _json_encode_float(r.best),
-                               "confidence" => r.confidence,
-                               "lower" => _json_encode_float(r.lower),
-                               "upper" => _json_encode_float(r.upper),
-                               "rationale" => rat))
+        push!(
+            r_dicts,
+            Dict{String, Any}(
+                "expert" => String(r.expert),
+                "variable" => String(r.variable), "round" => r.round,
+                "low" => _json_encode_float(r.low),
+                "high" => _json_encode_float(r.high),
+                "best" => _json_encode_float(r.best),
+                "confidence" => r.confidence,
+                "lower" => _json_encode_float(r.lower),
+                "upper" => _json_encode_float(r.upper),
+                "rationale" => rat
+            )
+        )
     end
-    payload = Dict{String,Any}("schema" => "ExpertElicitation.ElicitationWorkshop/1.0",
-                               "title" => ws.title, "protocol" => String(ws.protocol),
-                               "metadata" => ws.metadata, "questions" => q_dicts,
-                               "experts" => e_dicts, "responses" => r_dicts)
+    payload = Dict{String, Any}(
+        "schema" => "ExpertElicitation.ElicitationWorkshop/1.0",
+        "title" => ws.title, "protocol" => String(ws.protocol),
+        "metadata" => ws.metadata, "questions" => q_dicts,
+        "experts" => e_dicts, "responses" => r_dicts
+    )
     open(String(path), "w") do io
         JSON.print(io, payload, 2)
         return println(io)
@@ -782,7 +875,7 @@ function read_workshop_json(path::AbstractString)
     title = String(raw["title"])
     protocol = Symbol(String(get(raw, "protocol", "IDEA")))
 
-    meta = Dict{String,String}()
+    meta = Dict{String, String}()
     raw_meta = get(raw, "metadata", nothing)
     if raw_meta isa AbstractDict
         for (k, v) in pairs(raw_meta)
@@ -794,41 +887,59 @@ function read_workshop_json(path::AbstractString)
     for qd in raw["questions"]
         real_raw = get(qd, "realization", nothing)
         real_val = real_raw === nothing ? nothing : _json_decode_float(real_raw)
-        push!(qs,
-              ElicitationQuestion(String(qd["id"]), String(qd["prompt"]);
-                                  units=String(get(qd, "units", "")),
-                                  lower=_json_decode_float(get(qd, "lower", "-Inf")),
-                                  upper=_json_decode_float(get(qd, "upper", "Inf")),
-                                  target_confidence=Float64(get(qd, "target_confidence",
-                                                                0.80)),
-                                  scale=Symbol(String(get(qd, "scale", "linear"))),
-                                  is_seed=Bool(get(qd, "is_seed", false)),
-                                  realization=real_val,
-                                  notes=String(get(qd, "notes", ""))))
+        push!(
+            qs,
+            ElicitationQuestion(
+                String(qd["id"]), String(qd["prompt"]);
+                units = String(get(qd, "units", "")),
+                lower = _json_decode_float(get(qd, "lower", "-Inf")),
+                upper = _json_decode_float(get(qd, "upper", "Inf")),
+                target_confidence = Float64(
+                    get(
+                        qd, "target_confidence",
+                        0.8
+                    )
+                ),
+                scale = Symbol(String(get(qd, "scale", "linear"))),
+                is_seed = Bool(get(qd, "is_seed", false)),
+                realization = real_val,
+                notes = String(get(qd, "notes", ""))
+            )
+        )
     end
 
     exps = ExpertProfile[]
     for ed in get(raw, "experts", Any[])
         al_raw = get(ed, "alias", nothing)
         al = al_raw === nothing ? nothing : String(al_raw)
-        push!(exps,
-              ExpertProfile(String(ed["id"]); alias=al,
-                            domain=String(get(ed, "domain", "")),
-                            notes=String(get(ed, "notes", ""))))
+        push!(
+            exps,
+            ExpertProfile(
+                String(ed["id"]); alias = al,
+                domain = String(get(ed, "domain", "")),
+                notes = String(get(ed, "notes", ""))
+            )
+        )
     end
 
-    ws = ElicitationWorkshop(title, qs; experts=exps, protocol, metadata=meta)
+    ws = ElicitationWorkshop(title, qs; experts = exps, protocol, metadata = meta)
     for rd in get(raw, "responses", Any[])
-        est = IDEAEstimate(_json_decode_float(rd["low"]),
-                           _json_decode_float(rd["high"]),
-                           _json_decode_float(rd["best"]), Float64(rd["confidence"]);
-                           expert=String(rd["expert"]), round=Int(rd["round"]),
-                           lower=_json_decode_float(get(rd, "lower", "-Inf")),
-                           upper=_json_decode_float(get(rd, "upper", "Inf")),
-                           variable=String(get(rd, "variable",
-                                               get(rd, "question_id", "parameter"))))
+        est = IDEAEstimate(
+            _json_decode_float(rd["low"]),
+            _json_decode_float(rd["high"]),
+            _json_decode_float(rd["best"]), Float64(rd["confidence"]);
+            expert = String(rd["expert"]), round = Int(rd["round"]),
+            lower = _json_decode_float(get(rd, "lower", "-Inf")),
+            upper = _json_decode_float(get(rd, "upper", "Inf")),
+            variable = String(
+                get(
+                    rd, "variable",
+                    get(rd, "question_id", "parameter")
+                )
+            )
+        )
         rat = String(get(rd, "rationale", ""))
-        record_response!(ws, est; rationale=rat)
+        record_response!(ws, est; rationale = rat)
     end
     return ws
 end
@@ -852,11 +963,15 @@ of `NamedTuple`s, or an [`ElicitationWorkshop`](@ref)) containing `low`, `high`,
 columns (and optionally `expert`, `question_id`/`variable`, `confidence`, `round`, `lower`,
 `upper`) into a validated `Vector{IDEAEstimate}`.
 """
-function idea_estimates_from_table(tbl;
-                                   questions::Union{Nothing,
-                                                    AbstractVector{ElicitationQuestion}}=nothing,
-                                   default_confidence::Real=0.80,
-                                   default_round::Integer=1)
+function idea_estimates_from_table(
+        tbl;
+        questions::Union{
+            Nothing,
+            AbstractVector{ElicitationQuestion},
+        } = nothing,
+        default_confidence::Real = 0.8,
+        default_round::Integer = 1
+    )
     Tables.istable(tbl) ||
         throw(ArgumentError("expected a Tables.jl-compatible table, got $(typeof(tbl))"))
     def_conf = Float64(default_confidence)
@@ -865,7 +980,7 @@ function idea_estimates_from_table(tbl;
     def_rnd = Int(default_round)
     def_rnd >= 1 || throw(ArgumentError("default_round must be >= 1, got $default_round"))
 
-    q_map = Dict{Symbol,ElicitationQuestion}()
+    q_map = Dict{Symbol, ElicitationQuestion}()
     if questions !== nothing
         for q in questions
             q_map[q.id] = q
@@ -875,7 +990,7 @@ function idea_estimates_from_table(tbl;
     out = IDEAEstimate[]
     for row in Tables.rows(tbl)
         cnames = Tables.columnnames(row)
-        cmap = Dict{Symbol,Symbol}(Symbol(lowercase(String(c))) => c for c in cnames)
+        cmap = Dict{Symbol, Symbol}(Symbol(lowercase(String(c))) => c for c in cnames)
         (haskey(cmap, :low) && haskey(cmap, :high) && haskey(cmap, :best)) ||
             throw(ArgumentError("table must contain columns :low, :high, and :best"))
 
@@ -890,7 +1005,7 @@ function idea_estimates_from_table(tbl;
             :expert_1
         end
         q_col = haskey(cmap, :question_id) ? cmap[:question_id] :
-                (haskey(cmap, :variable) ? cmap[:variable] : nothing)
+            (haskey(cmap, :variable) ? cmap[:variable] : nothing)
         var_sym = if q_col !== nothing
             qv = Tables.getcolumn(row, q_col)
             _table_val_missing(qv) ? :parameter : Symbol(qv)
@@ -902,8 +1017,8 @@ function idea_estimates_from_table(tbl;
         v_conf = if haskey(cmap, :confidence)
             cv = Tables.getcolumn(row, cmap[:confidence])
             _table_val_missing(cv) ?
-            (q_meta === nothing ? def_conf : q_meta.target_confidence) :
-            _table_as_float(cv, "confidence")
+                (q_meta === nothing ? def_conf : q_meta.target_confidence) :
+                _table_as_float(cv, "confidence")
         else
             q_meta === nothing ? def_conf : q_meta.target_confidence
         end
@@ -918,21 +1033,25 @@ function idea_estimates_from_table(tbl;
         v_lo = if haskey(cmap, :lower)
             lv = Tables.getcolumn(row, cmap[:lower])
             _table_val_missing(lv) ? (q_meta === nothing ? -Inf : q_meta.lower) :
-            _table_as_float(lv, "lower")
+                _table_as_float(lv, "lower")
         else
             q_meta === nothing ? -Inf : q_meta.lower
         end
         v_hi = if haskey(cmap, :upper)
             uv = Tables.getcolumn(row, cmap[:upper])
             _table_val_missing(uv) ? (q_meta === nothing ? Inf : q_meta.upper) :
-            _table_as_float(uv, "upper")
+                _table_as_float(uv, "upper")
         else
             q_meta === nothing ? Inf : q_meta.upper
         end
 
-        push!(out,
-              IDEAEstimate(v_low, v_high, v_best, v_conf; expert=exp_sym, round=v_rnd,
-                           lower=v_lo, upper=v_hi, variable=var_sym))
+        push!(
+            out,
+            IDEAEstimate(
+                v_low, v_high, v_best, v_conf; expert = exp_sym, round = v_rnd,
+                lower = v_lo, upper = v_hi, variable = var_sym
+            )
+        )
     end
     return out
 end
@@ -1022,13 +1141,15 @@ group discussion (Hemming et al. 2018 *MEE*).
 - Computes group arithmetic mean, median, trimmed mean (`trim_fraction`, default `0.1`),
   inter-expert SD of best estimates, mean interval width, and Tukey 1.5×IQR outlier flags.
 """
-function facilitator_feedback_report(ws::ElicitationWorkshop,
-                                     question_id::Union{Symbol,AbstractString};
-                                     round::Union{Integer,Symbol}=1,
-                                     target::Union{Nothing,Real}=nothing,
-                                     scale::Union{Nothing,Symbol}=nothing,
-                                     anonymize::Bool=true,
-                                     trim_fraction::Real=0.1)
+function facilitator_feedback_report(
+        ws::ElicitationWorkshop,
+        question_id::Union{Symbol, AbstractString};
+        round::Union{Integer, Symbol} = 1,
+        target::Union{Nothing, Real} = nothing,
+        scale::Union{Nothing, Symbol} = nothing,
+        anonymize::Bool = true,
+        trim_fraction::Real = 0.1
+    )
     qid = Symbol(question_id)
     q = _find_question(ws, qid)
     q === nothing &&
@@ -1037,26 +1158,30 @@ function facilitator_feedback_report(ws::ElicitationWorkshop,
     (isfinite(tf) && 0.0 <= tf < 0.5) ||
         throw(ArgumentError("trim_fraction must lie in [0, 0.5), got $trim_fraction"))
 
-    resps = workshop_responses(ws; question=qid, round)
+    resps = workshop_responses(ws; question = qid, round)
     isempty(resps) &&
         throw(ArgumentError("no responses recorded for question :$qid in round $round"))
 
     tgt = target === nothing ? q.target_confidence : Float64(target)
     sc = scale === nothing ? q.scale : scale
-    alias_map = Dict{Symbol,String}()
+    alias_map = Dict{Symbol, String}()
     for e in ws.experts
         alias_map[e.id] = e.alias === nothing ? String(e.id) : e.alias
     end
 
     # Order responses consistently by workshop expert order
-    exp_order = Dict{Symbol,Int}(e.id => i for (i, e) in enumerate(ws.experts))
-    sort!(resps; by=r -> get(exp_order, r.expert, typemax(Int)))
+    exp_order = Dict{Symbol, Int}(e.id => i for (i, e) in enumerate(ws.experts))
+    sort!(resps; by = r -> get(exp_order, r.expert, typemax(Int)))
 
-    rescaled = RescaledIDEAEstimate[idea_four_step_rescale(r; target=tgt, scale=sc)
-                                    for r in resps]
+    rescaled = RescaledIDEAEstimate[
+        idea_four_step_rescale(r; target = tgt, scale = sc)
+            for r in resps
+    ]
     exps = Symbol[r.expert for r in resps]
-    labels = String[anonymize ? get(alias_map, r.expert, String(r.expert)) :
-                    String(r.expert) for r in resps]
+    labels = String[
+        anonymize ? get(alias_map, r.expert, String(r.expert)) :
+            String(r.expert) for r in resps
+    ]
     rats = String[get(ws.rationales, (r.expert, r.variable, r.round), "") for r in resps]
 
     lows = Float64[e.low for e in rescaled]
@@ -1068,40 +1193,50 @@ function facilitator_feedback_report(ws::ElicitationWorkshop,
     best_sd = length(bests) > 1 ? std(bests) : 0.0
     flags = _iqr_outlier_flags(bests)
 
-    return WorkshopFeedbackReport(ws.title, q.id, q.prompt, q.units, rnd_out, tgt,
-                                  rescaled[1].scale, anonymize, labels, exps, rescaled,
-                                  rats, mean(lows), mean(bests), mean(highs), median(lows),
-                                  median(bests), median(highs), _trimmed_mean(lows, tf),
-                                  _trimmed_mean(bests, tf), _trimmed_mean(highs, tf), tf,
-                                  best_sd, mean(widths), flags)
+    return WorkshopFeedbackReport(
+        ws.title, q.id, q.prompt, q.units, rnd_out, tgt,
+        rescaled[1].scale, anonymize, labels, exps, rescaled,
+        rats, mean(lows), mean(bests), mean(highs), median(lows),
+        median(bests), median(highs), _trimmed_mean(lows, tf),
+        _trimmed_mean(bests, tf), _trimmed_mean(highs, tf), tf,
+        best_sd, mean(widths), flags
+    )
 end
 
-function facilitator_feedback_report(ws::ElicitationWorkshop;
-                                     round::Union{Integer,Symbol}=1,
-                                     target::Union{Nothing,Real}=nothing,
-                                     scale::Union{Nothing,Symbol}=nothing,
-                                     anonymize::Bool=true,
-                                     trim_fraction::Real=0.1)
+function facilitator_feedback_report(
+        ws::ElicitationWorkshop;
+        round::Union{Integer, Symbol} = 1,
+        target::Union{Nothing, Real} = nothing,
+        scale::Union{Nothing, Symbol} = nothing,
+        anonymize::Bool = true,
+        trim_fraction::Real = 0.1
+    )
     reports = WorkshopFeedbackReport[]
     for q in ws.questions
-        resps = workshop_responses(ws; question=q.id, round)
+        resps = workshop_responses(ws; question = q.id, round)
         isempty(resps) && continue
-        push!(reports,
-              facilitator_feedback_report(ws, q.id; round, target, scale, anonymize,
-                                          trim_fraction))
+        push!(
+            reports,
+            facilitator_feedback_report(
+                ws, q.id; round, target, scale, anonymize,
+                trim_fraction
+            )
+        )
     end
     isempty(reports) &&
         throw(ArgumentError("no responses recorded in workshop \"$(ws.title)\" for round $round"))
     return reports
 end
 
-function _ascii_interval_line(label::String, lbl_w::Int, lo::Float64, best::Float64,
-                              hi::Float64, xmin::Float64, xmax::Float64, width::Int,
-                              suffix::String="")
+function _ascii_interval_line(
+        label::String, lbl_w::Int, lo::Float64, best::Float64,
+        hi::Float64, xmin::Float64, xmax::Float64, width::Int,
+        suffix::String = ""
+    )
     span = xmax - xmin
     pos = let xmin = xmin, span = span, width = width
         x -> span > 0.0 ? clamp(round(Int, (x - xmin) / span * (width - 1)) + 1, 1, width) :
-             div(width + 1, 2)
+            div(width + 1, 2)
     end
     chars = fill(' ', width)
     p_lo = pos(lo)
@@ -1126,7 +1261,7 @@ facilitator handout complete with summary tables, an ASCII credible-interval plo
 `width` characters (comparing every anonymised expert against the group mean and median),
 outlier annotations, and qualitative discussion rationales.
 """
-function render_feedback_markdown(report::WorkshopFeedbackReport; width::Integer=40)
+function render_feedback_markdown(report::WorkshopFeedbackReport; width::Integer = 40)
     w = Int(width)
     w >= 10 || throw(ArgumentError("width must be >= 10, got $width"))
     io = IOBuffer()
@@ -1137,24 +1272,32 @@ function render_feedback_markdown(report::WorkshopFeedbackReport; width::Integer
     if !isempty(report.units)
         println(io, "**Units:** ", report.units)
     end
-    println(io, "**Rescaled credible interval:** ", pct, "% (`:", report.scale,
-            "`, anonymized=", report.anonymized, ")")
+    println(
+        io, "**Rescaled credible interval:** ", pct, "% (`:", report.scale,
+        "`, anonymized=", report.anonymized, ")"
+    )
     println(io)
 
     println(io, "### Group Summary")
     println(io)
     println(io, "| Statistic | Low | Best | High |")
     println(io, "| --- | ---: | ---: | ---: |")
-    println(io, "| Arithmetic mean | ", _fmt_num(report.group_mean_low), " | ",
-            _fmt_num(report.group_mean_best), " | ", _fmt_num(report.group_mean_high), " |")
-    println(io, "| Median | ", _fmt_num(report.group_median_low), " | ",
-            _fmt_num(report.group_median_best), " | ", _fmt_num(report.group_median_high),
-            " |")
+    println(
+        io, "| Arithmetic mean | ", _fmt_num(report.group_mean_low), " | ",
+        _fmt_num(report.group_mean_best), " | ", _fmt_num(report.group_mean_high), " |"
+    )
+    println(
+        io, "| Median | ", _fmt_num(report.group_median_low), " | ",
+        _fmt_num(report.group_median_best), " | ", _fmt_num(report.group_median_high),
+        " |"
+    )
     trim_pct = Int(round(100.0 * report.trim_fraction))
-    println(io, "| Trimmed mean (", trim_pct, "%) | ",
-            _fmt_num(report.group_trimmed_mean_low), " | ",
-            _fmt_num(report.group_trimmed_mean_best), " | ",
-            _fmt_num(report.group_trimmed_mean_high), " |")
+    println(
+        io, "| Trimmed mean (", trim_pct, "%) | ",
+        _fmt_num(report.group_trimmed_mean_low), " | ",
+        _fmt_num(report.group_trimmed_mean_best), " | ",
+        _fmt_num(report.group_trimmed_mean_high), " |"
+    )
     println(io)
     println(io, "- Inter-expert SD (`best`): ", _fmt_num(report.best_sd))
     println(io, "- Mean ", pct, "% interval width: ", _fmt_num(report.mean_width))
@@ -1167,41 +1310,61 @@ function render_feedback_markdown(report::WorkshopFeedbackReport; width::Integer
     for i in eachindex(report.estimates)
         e = report.estimates[i]
         flag = report.outlier_flags[i] ? "OUTLIER" : ""
-        println(io, "| ", report.labels[i], " | ", _fmt_num(e.low), " | ",
-                _fmt_num(e.best), " | ", _fmt_num(e.high), " | ",
-                _fmt_num(e.high - e.low), " | ",
-                _fmt_num(100.0 * e.original_confidence; digits=1), "% | ", flag, " |")
+        println(
+            io, "| ", report.labels[i], " | ", _fmt_num(e.low), " | ",
+            _fmt_num(e.best), " | ", _fmt_num(e.high), " | ",
+            _fmt_num(e.high - e.low), " | ",
+            _fmt_num(100.0 * e.original_confidence; digits = 1), "% | ", flag, " |"
+        )
     end
     println(io)
 
     # ASCII interval plot
-    xmin = min(minimum(e.low for e in report.estimates), report.group_mean_low,
-               report.group_median_low)
-    xmax = max(maximum(e.high for e in report.estimates), report.group_mean_high,
-               report.group_median_high)
+    xmin = min(
+        minimum(e.low for e in report.estimates), report.group_mean_low,
+        report.group_median_low
+    )
+    xmax = max(
+        maximum(e.high for e in report.estimates), report.group_mean_high,
+        report.group_median_high
+    )
     lbl_w = max(maximum(length(l) for l in report.labels), length("Group Median"))
-    println(io, "### Credible Interval Plot (", pct,
-            "% CI; `[---o---]` = `[low, best, high]`)")
+    println(
+        io, "### Credible Interval Plot (", pct,
+        "% CI; `[---o---]` = `[low, best, high]`)"
+    )
     println(io)
     println(io, "```text")
     for i in eachindex(report.estimates)
         e = report.estimates[i]
         suf = report.outlier_flags[i] ? " [OUTLIER]" : ""
-        println(io,
-                _ascii_interval_line(report.labels[i], lbl_w, e.low, e.best, e.high, xmin,
-                                     xmax, w, suf))
+        println(
+            io,
+            _ascii_interval_line(
+                report.labels[i], lbl_w, e.low, e.best, e.high, xmin,
+                xmax, w, suf
+            )
+        )
     end
     println(io, repeat(" ", lbl_w), "  +", repeat("-", w), "+")
-    println(io,
-            _ascii_interval_line("Group Mean", lbl_w, report.group_mean_low,
-                                 report.group_mean_best, report.group_mean_high, xmin, xmax,
-                                 w))
-    println(io,
-            _ascii_interval_line("Group Median", lbl_w, report.group_median_low,
-                                 report.group_median_best, report.group_median_high, xmin,
-                                 xmax, w))
-    lo_s = _fmt_num(xmin; digits=3)
-    hi_s = _fmt_num(xmax; digits=3)
+    println(
+        io,
+        _ascii_interval_line(
+            "Group Mean", lbl_w, report.group_mean_low,
+            report.group_mean_best, report.group_mean_high, xmin, xmax,
+            w
+        )
+    )
+    println(
+        io,
+        _ascii_interval_line(
+            "Group Median", lbl_w, report.group_median_low,
+            report.group_median_best, report.group_median_high, xmin,
+            xmax, w
+        )
+    )
+    lo_s = _fmt_num(xmin; digits = 3)
+    hi_s = _fmt_num(xmax; digits = 3)
     pad_axis = max(1, w + 2 - length(lo_s) - length(hi_s))
     println(io, repeat(" ", lbl_w), "  ", lo_s, repeat(" ", pad_axis), hi_s)
     println(io, "```")
@@ -1219,8 +1382,10 @@ function render_feedback_markdown(report::WorkshopFeedbackReport; width::Integer
     return String(take!(io))
 end
 
-function render_feedback_markdown(reports::AbstractVector{WorkshopFeedbackReport};
-                                  width::Integer=40)
+function render_feedback_markdown(
+        reports::AbstractVector{WorkshopFeedbackReport};
+        width::Integer = 40
+    )
     isempty(reports) &&
         throw(ArgumentError("reports must contain at least 1 WorkshopFeedbackReport"))
     io = IOBuffer()
@@ -1312,7 +1477,7 @@ diagnostics alongside per-target [`IDEATargetComparison`](@ref)s.
 """
 struct IDEAScorecard
     workshop_title::String
-    round::Union{Int,Symbol}
+    round::Union{Int, Symbol}
     target_confidence::Float64
     scale::Symbol
     distribution_family::Symbol
@@ -1333,10 +1498,12 @@ function _winkler_interval_score(low::Float64, high::Float64, y::Float64, alpha:
     return (high - low) + pen
 end
 
-function _strict_triple(low::Float64, best::Float64, high::Float64,
-                        lower_bound::Float64=-Inf, upper_bound::Float64=Inf)
+function _strict_triple(
+        low::Float64, best::Float64, high::Float64,
+        lower_bound::Float64 = -Inf, upper_bound::Float64 = Inf
+    )
     span = high - low
-    eps_s = 1e-9 * max(span, 1e-6)
+    eps_s = 1.0e-9 * max(span, 1.0e-6)
     l = (isfinite(lower_bound) && low <= lower_bound) ? low + eps_s : low
     h = (isfinite(upper_bound) && high >= upper_bound) ? high - eps_s : high
     if l >= h
@@ -1344,25 +1511,29 @@ function _strict_triple(low::Float64, best::Float64, high::Float64,
         l = mid - 0.25 * span
         h = mid + 0.25 * span
     end
-    b = (l < best < h) ? best : clamp(best, l + 1e-9 * (h - l), h - 1e-9 * (h - l))
+    b = (l < best < h) ? best : clamp(best, l + 1.0e-9 * (h - l), h - 1.0e-9 * (h - l))
     return l, b, h
 end
 
 function _fit_idea_target_dist(est::RescaledIDEAEstimate, family::Symbol)
     if family === :pert
-        return fit_pert_quantiles(est; lambda=4.0, center=:mode)
+        return fit_pert_quantiles(est; lambda = 4.0, center = :mode)
     elseif family === :metalog
         l, b, h = _strict_triple(est.low, est.best, est.high)
         lo = est.lower < l ? est.lower : -Inf
         hi = est.upper > h ? est.upper : Inf
         alpha = 0.5 * (1.0 - est.target_confidence)
-        return fit_metalog(Float64[alpha, 0.5, 1.0 - alpha], Float64[l, b, h]; lower=lo,
-                           upper=hi, auto_feasible=true, expert=est.expert,
-                           variable=est.variable)
+        return fit_metalog(
+            Float64[alpha, 0.5, 1.0 - alpha], Float64[l, b, h]; lower = lo,
+            upper = hi, auto_feasible = true, expert = est.expert,
+            variable = est.variable
+        )
     elseif family === :splitnormal
         l, b, h = _strict_triple(est.low, est.best, est.high)
-        return fit_split_normal(l, b, h; confidence=est.target_confidence,
-                                expert=est.expert, variable=est.variable)
+        return fit_split_normal(
+            l, b, h; confidence = est.target_confidence,
+            expert = est.expert, variable = est.variable
+        )
     else
         throw(ArgumentError("distribution_family must be :pert, :metalog, or :splitnormal, got :$family"))
     end
@@ -1393,16 +1564,18 @@ performance-weighted quantiles, and builds distribution-level `equal_pool` and `
 ([`LinearPool`](@ref)) fitted with `distribution_family` (`:pert`, `:metalog`, or
 `:splitnormal`).
 """
-function score_idea_panel(questions::AbstractVector{ElicitationQuestion},
-                          responses::AbstractVector{IDEAEstimate};
-                          round::Union{Integer,Symbol}=:latest,
-                          target::Union{Nothing,Real}=nothing,
-                          scale::Union{Nothing,Symbol}=nothing,
-                          trim_fraction::Real=0.1,
-                          overshoot::Real=0.10,
-                          distribution_family::Symbol=:pert,
-                          workshop_title::AbstractString="IDEA Panel",
-                          expert_order::Union{Nothing,AbstractVector{Symbol}}=nothing)
+function score_idea_panel(
+        questions::AbstractVector{ElicitationQuestion},
+        responses::AbstractVector{IDEAEstimate};
+        round::Union{Integer, Symbol} = :latest,
+        target::Union{Nothing, Real} = nothing,
+        scale::Union{Nothing, Symbol} = nothing,
+        trim_fraction::Real = 0.1,
+        overshoot::Real = 0.1,
+        distribution_family::Symbol = :pert,
+        workshop_title::AbstractString = "IDEA Panel",
+        expert_order::Union{Nothing, AbstractVector{Symbol}} = nothing
+    )
     distribution_family in (:pert, :metalog, :splitnormal) ||
         throw(ArgumentError("distribution_family must be :pert, :metalog, or :splitnormal, got :$distribution_family"))
     tf = Float64(trim_fraction)
@@ -1412,9 +1585,11 @@ function score_idea_panel(questions::AbstractVector{ElicitationQuestion},
         throw(ArgumentError("scale must be nothing, :linear, or :logit, got :$scale"))
     end
 
-    seed_qs = ElicitationQuestion[q
-                                  for q in questions
-                                  if q.is_seed && q.realization !== nothing]
+    seed_qs = ElicitationQuestion[
+        q
+            for q in questions
+            if q.is_seed && q.realization !== nothing
+    ]
     isempty(seed_qs) &&
         throw(ArgumentError("score_idea_panel requires at least 1 seed question with is_seed=true and a finite realization"))
     target_qs = ElicitationQuestion[q for q in questions if !q.is_seed]
@@ -1444,7 +1619,7 @@ function score_idea_panel(questions::AbstractVector{ElicitationQuestion},
     E = length(experts)
 
     # Index responses by (expert, variable)
-    resp_map = Dict{Tuple{Symbol,Symbol},IDEAEstimate}()
+    resp_map = Dict{Tuple{Symbol, Symbol}, IDEAEstimate}()
     for r in filtered
         resp_map[(r.expert, r.variable)] = r
     end
@@ -1482,7 +1657,7 @@ function score_idea_panel(questions::AbstractVector{ElicitationQuestion},
             r_raw = resp_map[(e, q.id)]
             r_norm = _validate_and_normalize_response(q, r_raw)
             sc_q = scale === nothing ? q.scale : scale
-            resc = idea_four_step_rescale(r_norm; target=common_target, scale=sc_q)
+            resc = idea_four_step_rescale(r_norm; target = common_target, scale = sc_q)
             seed_rescaled[ei, mi] = resc
             l_s, b_s, h_s = _strict_triple(resc.low, resc.best, resc.high, q.lower, q.upper)
             sq_mat[mi, 1] = l_s
@@ -1494,7 +1669,7 @@ function score_idea_panel(questions::AbstractVector{ElicitationQuestion},
             r_raw = resp_map[(e, q.id)]
             r_norm = _validate_and_normalize_response(q, r_raw)
             sc_q = scale === nothing ? q.scale : scale
-            resc = idea_four_step_rescale(r_norm; target=common_target, scale=sc_q)
+            resc = idea_four_step_rescale(r_norm; target = common_target, scale = sc_q)
             target_rescaled[ei, ti] = resc
             l_s, b_s, h_s = _strict_triple(resc.low, resc.best, resc.high, q.lower, q.upper)
             tq_mat[ti, 1] = l_s
@@ -1504,13 +1679,28 @@ function score_idea_panel(questions::AbstractVector{ElicitationQuestion},
         push!(assessments, ExpertAssessment(e, sq_mat, tq_mat; probs))
     end
 
-    cooke_seeds = SeedQuestion[SeedQuestion(q.id, q.realization; support_low=q.lower,
-                                            support_high=q.upper) for q in seed_qs]
-    cooke_targets = TargetQuestion[TargetQuestion(q.id; support_low=q.lower,
-                                                  support_high=q.upper)
-                                   for q in scored_targets]
-    cooke_res = cooke_classical_model(cooke_seeds, assessments; targets=cooke_targets,
-                                      overshoot)
+    cooke_seeds = SeedQuestion[]
+    sizehint!(cooke_seeds, M)
+    for q in seed_qs
+        y = q.realization
+        y === nothing &&
+            throw(ArgumentError("seed question :$(q.id) is missing a finite realization"))
+        push!(
+            cooke_seeds,
+            SeedQuestion(q.id, y; support_low = q.lower, support_high = q.upper)
+        )
+    end
+    cooke_targets = TargetQuestion[
+        TargetQuestion(
+            q.id; support_low = q.lower,
+            support_high = q.upper
+        )
+            for q in scored_targets
+    ]
+    cooke_res = cooke_classical_model(
+        cooke_seeds, assessments; targets = cooke_targets,
+        overshoot
+    )
 
     # Per-expert calibration, Winkler interval score, MAE, and Cooke weights
     expert_scores = ExpertIDEAScore[]
@@ -1529,10 +1719,14 @@ function score_idea_panel(questions::AbstractVector{ElicitationQuestion},
             ae_sum += abs(resc.best - y)
         end
         cov = covered / M
-        push!(expert_scores,
-              ExpertIDEAScore(e, M, cov, cov - common_target, winkler_sum / M, ae_sum / M,
-                              cooke_res.calibration[ei], cooke_res.information_seed[ei],
-                              cooke_res.global_weights[ei], cooke_res.equal_weights[ei]))
+        push!(
+            expert_scores,
+            ExpertIDEAScore(
+                e, M, cov, cov - common_target, winkler_sum / M, ae_sum / M,
+                cooke_res.calibration[ei], cooke_res.information_seed[ei],
+                cooke_res.global_weights[ei], cooke_res.equal_weights[ei]
+            )
+        )
     end
 
     # Per-target comparisons & fitted LinearPools
@@ -1544,17 +1738,21 @@ function score_idea_panel(questions::AbstractVector{ElicitationQuestion},
         bests = Float64[r.best for r in rescs_t]
         highs = Float64[r.high for r in rescs_t]
         fits = [_fit_idea_target_dist(r, distribution_family) for r in rescs_t]
-        eq_pool = LinearPool(fits, cooke_res.equal_weights; expert_names=experts)
-        pw_pool = LinearPool(fits, cooke_res.global_weights; expert_names=experts)
-        push!(comparisons,
-              IDEATargetComparison(q.id, q.prompt, common_target, rescs_t[1].scale,
-                                   distribution_family, mean(lows), mean(bests),
-                                   mean(highs), median(lows), median(bests), median(highs),
-                                   _trimmed_mean(lows, tf), _trimmed_mean(bests, tf),
-                                   _trimmed_mean(highs, tf),
-                                   cooke_res.dm_target_quantiles[ti, 1],
-                                   cooke_res.dm_target_quantiles[ti, 2],
-                                   cooke_res.dm_target_quantiles[ti, 3], eq_pool, pw_pool))
+        eq_pool = LinearPool(fits, cooke_res.equal_weights; expert_names = experts)
+        pw_pool = LinearPool(fits, cooke_res.global_weights; expert_names = experts)
+        push!(
+            comparisons,
+            IDEATargetComparison(
+                q.id, q.prompt, common_target, rescs_t[1].scale,
+                distribution_family, mean(lows), mean(bests),
+                mean(highs), median(lows), median(bests), median(highs),
+                _trimmed_mean(lows, tf), _trimmed_mean(bests, tf),
+                _trimmed_mean(highs, tf),
+                cooke_res.dm_target_quantiles[ti, 1],
+                cooke_res.dm_target_quantiles[ti, 2],
+                cooke_res.dm_target_quantiles[ti, 3], eq_pool, pw_pool
+            )
+        )
     end
 
     out_scale = if scale !== nothing
@@ -1564,19 +1762,25 @@ function score_idea_panel(questions::AbstractVector{ElicitationQuestion},
         length(all_scales) == 1 ? all_scales[1] : :mixed
     end
 
-    return IDEAScorecard(String(workshop_title), round, common_target, out_scale,
-                         distribution_family, M, T, expert_scores, comparisons, cooke_res)
+    return IDEAScorecard(
+        String(workshop_title), round, common_target, out_scale,
+        distribution_family, M, T, expert_scores, comparisons, cooke_res
+    )
 end
 
-function score_idea_panel(ws::ElicitationWorkshop;
-                          round::Union{Integer,Symbol}=:latest,
-                          target::Union{Nothing,Real}=nothing,
-                          scale::Union{Nothing,Symbol}=nothing,
-                          trim_fraction::Real=0.1,
-                          overshoot::Real=0.10,
-                          distribution_family::Symbol=:pert)
+function score_idea_panel(
+        ws::ElicitationWorkshop;
+        round::Union{Integer, Symbol} = :latest,
+        target::Union{Nothing, Real} = nothing,
+        scale::Union{Nothing, Symbol} = nothing,
+        trim_fraction::Real = 0.1,
+        overshoot::Real = 0.1,
+        distribution_family::Symbol = :pert
+    )
     exp_order = Symbol[e.id for e in ws.experts]
-    return score_idea_panel(ws.questions, ws.responses; round, target, scale, trim_fraction,
-                            overshoot, distribution_family, workshop_title=ws.title,
-                            expert_order=exp_order)
+    return score_idea_panel(
+        ws.questions, ws.responses; round, target, scale, trim_fraction,
+        overshoot, distribution_family, workshop_title = ws.title,
+        expert_order = exp_order
+    )
 end

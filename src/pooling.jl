@@ -32,7 +32,7 @@ function _unwrap_dist(d)
     return throw(ArgumentError("expected a Distributions.UnivariateDistribution or FittedElicitation, got $(typeof(d))"))
 end
 
-function _normalize_pool_weights(n::Int, weights::Union{Nothing,AbstractVector{<:Real}})
+function _normalize_pool_weights(n::Int, weights::Union{Nothing, AbstractVector{<:Real}})
     n >= 1 || throw(ArgumentError("at least 1 expert distribution is required"))
     if weights === nothing
         return fill(1.0 / n, n)
@@ -66,16 +66,18 @@ function _safe_quantile(d::Distributions.UnivariateDistribution, p::Float64)
     return isfinite(q) ? Float64(q) : NaN
 end
 
-function _active_bracket(dists::Vector{Distributions.UnivariateDistribution},
-                         lo_bound::Float64, hi_bound::Float64)
+function _active_bracket(
+        dists::Vector{Distributions.UnivariateDistribution},
+        lo_bound::Float64, hi_bound::Float64
+    )
     # Find tight finite interval covering the active probability mass of all dists within [lo_bound, hi_bound]
     q_lo = Inf
     q_hi = -Inf
     for d in dists
         a = max(lo_bound, Distributions.minimum(d))
         b = min(hi_bound, Distributions.maximum(d))
-        ql = _safe_quantile(d, 1e-12)
-        qh = _safe_quantile(d, 1.0 - 1e-12)
+        ql = _safe_quantile(d, 1.0e-12)
+        qh = _safe_quantile(d, 1.0 - 1.0e-12)
         lo_d = isfinite(ql) ? max(a, ql) : a
         hi_d = isfinite(qh) ? min(b, qh) : b
         if isfinite(lo_d)
@@ -125,7 +127,7 @@ function _split_at_sign_changes(panels::Vector{Float64}, diff_fn)
                         lo_r = mid_r
                         v_lo = v_mid
                     end
-                    if (hi_r - lo_r) <= 1e-14 * max(1.0, abs(lo_r), abs(hi_r))
+                    if (hi_r - lo_r) <= 1.0e-14 * max(1.0, abs(lo_r), abs(hi_r))
                         break
                     end
                 end
@@ -137,7 +139,7 @@ function _split_at_sign_changes(panels::Vector{Float64}, diff_fn)
     end
     isempty(roots) && return panels
     all_pts = sort!(vcat(panels, roots))
-    tol = 1e-13 * max(1.0, panels[end] - panels[1])
+    tol = 1.0e-13 * max(1.0, panels[end] - panels[1])
     clean = Float64[all_pts[1]]
     for i in 2:length(all_pts)
         if all_pts[i] - clean[end] > tol
@@ -148,9 +150,11 @@ function _split_at_sign_changes(panels::Vector{Float64}, diff_fn)
     return clean
 end
 
-function _build_panels(lo::Float64, hi::Float64,
-                       dists::Vector{Distributions.UnivariateDistribution};
-                       n_base::Int=18)
+function _build_panels(
+        lo::Float64, hi::Float64,
+        dists::Vector{Distributions.UnivariateDistribution};
+        n_base::Int = 18
+    )
     pts = Float64[lo, hi]
     for k in 1:(n_base - 1)
         push!(pts, lo + (hi - lo) * (k / n_base))
@@ -166,7 +170,7 @@ function _build_panels(lo::Float64, hi::Float64,
     sort!(pts)
     # Deduplicate nearly identical breakpoints
     span = hi - lo
-    tol = 1e-11 * max(1.0, span)
+    tol = 1.0e-11 * max(1.0, span)
     clean = Float64[pts[1]]
     for i in 2:length(pts)
         if pts[i] - clean[end] > tol
@@ -203,16 +207,22 @@ struct LinearPool <: Distributions.ContinuousUnivariateDistribution
     support_min::Float64
     support_max::Float64
 
-    function LinearPool(dists::AbstractVector,
-                        weights::Union{Nothing,AbstractVector{<:Real}}=nothing;
-                        expert_names::Union{Nothing,AbstractVector}=nothing)
+    function LinearPool(
+            dists::AbstractVector,
+            weights::Union{Nothing, AbstractVector{<:Real}} = nothing;
+            expert_names::Union{Nothing, AbstractVector} = nothing
+        )
         comps = Distributions.UnivariateDistribution[_unwrap_dist(d) for d in dists]
         w = _normalize_pool_weights(length(comps), weights)
         names = _resolve_expert_names(dists, expert_names)
-        smin = minimum(Distributions.minimum(comps[i])
-                       for i in eachindex(comps) if w[i] > 0.0)
-        smax = maximum(Distributions.maximum(comps[i])
-                       for i in eachindex(comps) if w[i] > 0.0)
+        smin = minimum(
+            Distributions.minimum(comps[i])
+                for i in eachindex(comps) if w[i] > 0.0
+        )
+        smax = maximum(
+            Distributions.maximum(comps[i])
+                for i in eachindex(comps) if w[i] > 0.0
+        )
         return new(comps, w, names, Float64(smin), Float64(smax))
     end
 end
@@ -233,8 +243,10 @@ function Distributions.pdf(p::LinearPool, x::Real)
 end
 
 function Distributions.logpdf(p::LinearPool, x::Real)
-    lv = Float64[p.weights[i] > 0.0 ? Distributions.logpdf(p.components[i], x) : -Inf
-                 for i in eachindex(p.components)]
+    lv = Float64[
+        p.weights[i] > 0.0 ? Distributions.logpdf(p.components[i], x) : -Inf
+            for i in eachindex(p.components)
+    ]
     return _logsumexp_weighted(lv, p.weights)
 end
 
@@ -271,7 +283,7 @@ function Distributions.quantile(p::LinearPool, q::Real)
         else
             hi = mid
         end
-        if (hi - lo) <= 1e-13 * max(1.0, abs(lo), abs(hi))
+        if (hi - lo) <= 1.0e-13 * max(1.0, abs(lo), abs(hi))
             break
         end
     end
@@ -315,8 +327,10 @@ function variance_decomposition(p::LinearPool)
     end
     v_total = v_within + v_between
     frac = v_total > 0.0 ? v_between / v_total : 0.0
-    return (; mean=mu, total=v_total, within=v_within, between=v_between,
-            disagreement_fraction=frac)
+    return (;
+        mean = mu, total = v_total, within = v_within, between = v_between,
+        disagreement_fraction = frac,
+    )
 end
 
 Statistics.var(p::LinearPool) = variance_decomposition(p).total
@@ -339,8 +353,10 @@ end
 # 3. Logarithmic Opinion Pool (Exact Exponential Families + Composite GL)
 # ==============================================================================
 
-function _try_exact_log_pool(comps::Vector{Distributions.UnivariateDistribution},
-                             w::Vector{Float64})
+function _try_exact_log_pool(
+        comps::Vector{Distributions.UnivariateDistribution},
+        w::Vector{Float64}
+    )
     active = Int[i for i in eachindex(comps) if w[i] > 0.0]
     length(active) == 1 && return comps[active[1]]
     ds = [comps[i] for i in active]
@@ -349,8 +365,10 @@ function _try_exact_log_pool(comps::Vector{Distributions.UnivariateDistribution}
     if all(d -> d isa Normal, ds)
         tau = sum(ws[i] / (Distributions.std(ds[i])^2) for i in eachindex(ds))
         v = 1.0 / tau
-        mu = v * sum(ws[i] * Distributions.mean(ds[i]) / (Distributions.std(ds[i])^2)
-                     for i in eachindex(ds))
+        mu = v * sum(
+            ws[i] * Distributions.mean(ds[i]) / (Distributions.std(ds[i])^2)
+                for i in eachindex(ds)
+        )
         return Normal(mu, sqrt(v))
     elseif all(d -> d isa Gamma, ds)
         alpha = sum(ws[i] * Distributions.shape(ds[i]) for i in eachindex(ds))
@@ -363,7 +381,7 @@ function _try_exact_log_pool(comps::Vector{Distributions.UnivariateDistribution}
     elseif all(d -> d isa LocationScale && d.ρ isa Beta, ds)
         loc0 = ds[1].μ
         sc0 = ds[1].σ
-        if all(d -> isapprox(d.μ, loc0; atol=1e-12) && isapprox(d.σ, sc0; atol=1e-12), ds)
+        if all(d -> isapprox(d.μ, loc0; atol = 1.0e-12) && isapprox(d.σ, sc0; atol = 1.0e-12), ds)
             a = sum(ws[i] * ds[i].ρ.α for i in eachindex(ds))
             b = sum(ws[i] * ds[i].ρ.β for i in eachindex(ds))
             return loc0 + sc0 * Beta(a, b)
@@ -376,22 +394,28 @@ function _try_exact_log_pool(comps::Vector{Distributions.UnivariateDistribution}
     elseif all(d -> d isa PERT, ds)
         a0 = Float64(ds[1].a)
         b0 = Float64(ds[1].b)
-        if all(d -> isapprox(Float64(d.a), a0; atol=1e-12) &&
-                    isapprox(Float64(d.b), b0; atol=1e-12), ds)
+        if all(
+                d -> isapprox(Float64(d.a), a0; atol = 1.0e-12) &&
+                    isapprox(Float64(d.b), b0; atol = 1.0e-12), ds
+            )
             lam_bar = sum(ws[i] * Float64(ds[i].λ) for i in eachindex(ds))
             m_bar = sum(ws[i] * Float64(ds[i].λ) * Float64(ds[i].m) for i in eachindex(ds)) /
-                    lam_bar
+                lam_bar
             return PERT(a0, clamp(m_bar, a0, b0), b0, lam_bar)
         end
     elseif all(d -> d isa BoundedLogitNormal, ds)
         lo0 = Float64(ds[1].lower)
         hi0 = Float64(ds[1].upper)
-        if all(d -> isapprox(Float64(d.lower), lo0; atol=1e-12) &&
-                    isapprox(Float64(d.upper), hi0; atol=1e-12), ds)
+        if all(
+                d -> isapprox(Float64(d.lower), lo0; atol = 1.0e-12) &&
+                    isapprox(Float64(d.upper), hi0; atol = 1.0e-12), ds
+            )
             tau = sum(ws[i] / (Float64(ds[i].σ)^2) for i in eachindex(ds))
             v = 1.0 / tau
-            mu = v * sum(ws[i] * Float64(ds[i].μ) / (Float64(ds[i].σ)^2)
-                         for i in eachindex(ds))
+            mu = v * sum(
+                ws[i] * Float64(ds[i].μ) / (Float64(ds[i].σ)^2)
+                    for i in eachindex(ds)
+            )
             return BoundedLogitNormal(mu, sqrt(v), lo0, hi0)
         end
     elseif all(d -> d isa Exponential, ds)
@@ -401,8 +425,10 @@ function _try_exact_log_pool(comps::Vector{Distributions.UnivariateDistribution}
     return nothing
 end
 
-function _unnorm_log_pool(comps::Vector{Distributions.UnivariateDistribution},
-                          w::Vector{Float64}, x::Float64)
+function _unnorm_log_pool(
+        comps::Vector{Distributions.UnivariateDistribution},
+        w::Vector{Float64}, x::Float64
+    )
     acc = 0.0
     @inbounds for i in eachindex(comps)
         wi = w[i]
@@ -442,39 +468,49 @@ struct LogarithmicPool <: Distributions.ContinuousUnivariateDistribution
     expert_names::Vector{Symbol}
     support_min::Float64
     support_max::Float64
-    closed_form::Union{Nothing,Distributions.UnivariateDistribution}
+    closed_form::Union{Nothing, Distributions.UnivariateDistribution}
     log_norm_const::Float64
     panels::Vector{Float64}
     panel_cdfs::Vector{Float64}
     cached_mean::Float64
     cached_var::Float64
 
-    function LogarithmicPool(dists::AbstractVector,
-                             weights::Union{Nothing,AbstractVector{<:Real}}=nothing;
-                             expert_names::Union{Nothing,AbstractVector}=nothing)
+    function LogarithmicPool(
+            dists::AbstractVector,
+            weights::Union{Nothing, AbstractVector{<:Real}} = nothing;
+            expert_names::Union{Nothing, AbstractVector} = nothing
+        )
         comps = Distributions.UnivariateDistribution[_unwrap_dist(d) for d in dists]
         w = _normalize_pool_weights(length(comps), weights)
         names = _resolve_expert_names(dists, expert_names)
-        active_comps = Distributions.UnivariateDistribution[comps[i]
-                                                            for i in eachindex(comps)
-                                                            if w[i] > 0.0]
+        active_comps = Distributions.UnivariateDistribution[
+            comps[i]
+                for i in eachindex(comps)
+                if w[i] > 0.0
+        ]
         smin = Float64(maximum(Distributions.minimum(d) for d in active_comps))
         smax = Float64(minimum(Distributions.maximum(d) for d in active_comps))
         smin < smax ||
-            throw(ElicitationFitError(:logarithmic,
-                                      "expert distributions have empty shared support intersection [$smin, $smax]"))
+            throw(
+            ElicitationFitError(
+                :logarithmic,
+                "expert distributions have empty shared support intersection [$smin, $smax]"
+            )
+        )
 
         cf = _try_exact_log_pool(comps, w)
         if cf !== nothing
             # Compute exact log Z = unnorm_log_pool(x0) - logpdf(cf, x0) at the median
             x0 = Float64(Distributions.quantile(cf, 0.5))
             logZ = _unnorm_log_pool(comps, w, x0) - Float64(Distributions.logpdf(cf, x0))
-            return new(comps, w, names, smin, smax, cf, logZ, Float64[], Float64[],
-                       Float64(Statistics.mean(cf)), Float64(Statistics.var(cf)))
+            return new(
+                comps, w, names, smin, smax, cf, logZ, Float64[], Float64[],
+                Float64(Statistics.mean(cf)), Float64(Statistics.var(cf))
+            )
         end
 
         lo, hi = _active_bracket(active_comps, smin, smax)
-        panels = _build_panels(lo, hi, active_comps; n_base=24)
+        panels = _build_panels(lo, hi, active_comps; n_base = 24)
 
         # Find maximum unnormalized log density over quadrature nodes for stability
         lmax = -Inf
@@ -487,8 +523,12 @@ struct LogarithmicPool <: Distributions.ContinuousUnivariateDistribution
             end
         end
         isfinite(lmax) ||
-            throw(ElicitationFitError(:logarithmic,
-                                      "logarithmic pool product density vanishes everywhere on [$lo, $hi]"))
+            throw(
+            ElicitationFitError(
+                :logarithmic,
+                "logarithmic pool product density vanishes everywhere on [$lo, $hi]"
+            )
+        )
 
         # Integrate per-panel masses and moments
         n_pan = length(panels) - 1
@@ -519,8 +559,12 @@ struct LogarithmicPool <: Distributions.ContinuousUnivariateDistribution
         end
         Z_shift = sum(pan_mass)
         Z_shift > 0.0 ||
-            throw(ElicitationFitError(:logarithmic,
-                                      "logarithmic pool integral is zero; check overlapping expert supports"))
+            throw(
+            ElicitationFitError(
+                :logarithmic,
+                "logarithmic pool integral is zero; check overlapping expert supports"
+            )
+        )
         logZ = lmax + log(Z_shift)
         panel_cdfs = Vector{Float64}(undef, n_pan + 1)
         panel_cdfs[1] = 0.0
@@ -590,7 +634,7 @@ function Distributions.quantile(p::LogarithmicPool, q::Real)
         else
             hi = mid
         end
-        if (hi - lo) <= 1e-12 * max(1.0, abs(lo), abs(hi))
+        if (hi - lo) <= 1.0e-12 * max(1.0, abs(lo), abs(hi))
             break
         end
     end
@@ -615,9 +659,9 @@ function _weighted_median(vals::Vector{Float64}, weights::Vector{Float64})
     for idx in eachindex(perm)
         i = perm[idx]
         cum += weights[i]
-        if cum > 0.5 + 1e-14
+        if cum > 0.5 + 1.0e-14
             return vals[i]
-        elseif abs(cum - 0.5) <= 1e-14
+        elseif abs(cum - 0.5) <= 1.0e-14
             # Exact midpoint tie between consecutive sorted values
             j = idx < length(perm) ? perm[idx + 1] : i
             return 0.5 * (vals[i] + vals[j])
@@ -644,22 +688,36 @@ struct MedianPool <: Distributions.ContinuousUnivariateDistribution
     cached_mean::Float64
     cached_var::Float64
 
-    function MedianPool(dists::AbstractVector,
-                        weights::Union{Nothing,AbstractVector{<:Real}}=nothing;
-                        expert_names::Union{Nothing,AbstractVector}=nothing)
+    function MedianPool(
+            dists::AbstractVector,
+            weights::Union{Nothing, AbstractVector{<:Real}} = nothing;
+            expert_names::Union{Nothing, AbstractVector} = nothing
+        )
         comps = Distributions.UnivariateDistribution[_unwrap_dist(d) for d in dists]
         w = _normalize_pool_weights(length(comps), weights)
         names = _resolve_expert_names(dists, expert_names)
-        smin = Float64(minimum(Distributions.minimum(comps[i])
-                               for i in eachindex(comps) if w[i] > 0.0))
-        smax = Float64(maximum(Distributions.maximum(comps[i])
-                               for i in eachindex(comps) if w[i] > 0.0))
+        smin = Float64(
+            minimum(
+                Distributions.minimum(comps[i])
+                    for i in eachindex(comps) if w[i] > 0.0
+            )
+        )
+        smax = Float64(
+            maximum(
+                Distributions.maximum(comps[i])
+                    for i in eachindex(comps) if w[i] > 0.0
+            )
+        )
         # Compute mean and variance by smooth logistic transform u(t) = 1 / (1 + exp(-t)),
         # du/dt = u*(1 - u), t ∈ [-30, 30], eliminating endpoint quantile singularities.
-        t_panels = collect(range(-30.0, 30.0; length=41))
+        t_panels = collect(range(-30.0, 30.0; length = 41))
         q_fn = let comps = comps, w = w
-            u -> _weighted_median(Float64[Float64(Distributions.quantile(d, u))
-                                          for d in comps], w)
+            u -> _weighted_median(
+                Float64[
+                    Float64(Distributions.quantile(d, u))
+                        for d in comps
+                ], w
+            )
         end
         m1_int = let q_fn = q_fn
             t -> begin
@@ -668,7 +726,7 @@ struct MedianPool <: Distributions.ContinuousUnivariateDistribution
                 return du > 0.0 ? q_fn(u) * du : 0.0
             end
         end
-        m1 = _panel_integral(m1_int, t_panels; nodes=_GL32_NODES, weights=_GL32_WEIGHTS)
+        m1 = _panel_integral(m1_int, t_panels; nodes = _GL32_NODES, weights = _GL32_WEIGHTS)
         m2_int = let q_fn = q_fn, m1 = m1
             t -> begin
                 u = _expit(t)
@@ -676,7 +734,7 @@ struct MedianPool <: Distributions.ContinuousUnivariateDistribution
                 return du > 0.0 ? (q_fn(u) - m1)^2 * du : 0.0
             end
         end
-        m2 = _panel_integral(m2_int, t_panels; nodes=_GL32_NODES, weights=_GL32_WEIGHTS)
+        m2 = _panel_integral(m2_int, t_panels; nodes = _GL32_NODES, weights = _GL32_WEIGHTS)
         return new(comps, w, names, smin, smax, m1, max(0.0, m2))
     end
 end
@@ -707,7 +765,7 @@ function Distributions.cdf(p::MedianPool, x::Real)
         else
             hi = mid
         end
-        if (hi - lo) <= 1e-13
+        if (hi - lo) <= 1.0e-13
             break
         end
     end
@@ -717,7 +775,7 @@ end
 function Distributions.pdf(p::MedianPool, x::Real)
     xf = Float64(x)
     (p.support_min < xf < p.support_max) || return 0.0
-    h = 1e-6 * max(1.0, abs(xf))
+    h = 1.0e-6 * max(1.0, abs(xf))
     a = max(p.support_min, xf - h)
     b = min(p.support_max, xf + h)
     b > a || return 0.0
@@ -744,10 +802,12 @@ using one of three pooling operators:
 - `:logarithmic`: geometric / exponential-family barycentre [`LogarithmicPool`](@ref).
 - `:median`: robust weighted quantile-median [`MedianPool`](@ref).
 """
-function pool_experts(dists::AbstractVector,
-                      weights::Union{Nothing,AbstractVector{<:Real}}=nothing;
-                      method::Symbol=:linear,
-                      expert_names::Union{Nothing,AbstractVector}=nothing)
+function pool_experts(
+        dists::AbstractVector,
+        weights::Union{Nothing, AbstractVector{<:Real}} = nothing;
+        method::Symbol = :linear,
+        expert_names::Union{Nothing, AbstractVector} = nothing
+    )
     if method === :linear
         return LinearPool(dists, weights; expert_names)
     elseif method === :logarithmic
@@ -769,8 +829,8 @@ end
 Continuous posterior distribution `f_post(x) ∝ f_prior(x) · exp(loglik(x))` obtained via
 [`bayesian_update`](@ref), normalised by composite Gauss–Legendre quadrature.
 """
-struct PosteriorDistribution{D<:Distributions.UnivariateDistribution,F} <:
-       Distributions.ContinuousUnivariateDistribution
+struct PosteriorDistribution{D <: Distributions.UnivariateDistribution, F} <:
+    Distributions.ContinuousUnivariateDistribution
     prior::D
     loglik::F
     support_min::Float64
@@ -799,7 +859,7 @@ function bayesian_update(prior_in, loglik::Function)
     smin = Float64(Distributions.minimum(prior))
     smax = Float64(Distributions.maximum(prior))
     lo, hi = _active_bracket(Distributions.UnivariateDistribution[prior], smin, smax)
-    panels = _build_panels(lo, hi, Distributions.UnivariateDistribution[prior]; n_base=28)
+    panels = _build_panels(lo, hi, Distributions.UnivariateDistribution[prior]; n_base = 28)
 
     lmax = -Inf
     for k in 1:(length(panels) - 1)
@@ -812,8 +872,12 @@ function bayesian_update(prior_in, loglik::Function)
         end
     end
     isfinite(lmax) ||
-        throw(ElicitationFitError(:posterior,
-                                  "posterior unnormalised density is identically zero on [$lo, $hi]"))
+        throw(
+        ElicitationFitError(
+            :posterior,
+            "posterior unnormalised density is identically zero on [$lo, $hi]"
+        )
+    )
 
     n_pan = length(panels) - 1
     pan_mass = Vector{Float64}(undef, n_pan)
@@ -910,7 +974,7 @@ function Distributions.quantile(p::PosteriorDistribution, q::Real)
         else
             hi = mid
         end
-        if (hi - lo) <= 1e-12 * max(1.0, abs(lo), abs(hi))
+        if (hi - lo) <= 1.0e-12 * max(1.0, abs(lo), abs(hi))
             break
         end
     end
@@ -941,7 +1005,7 @@ Compute a statistical divergence or distance between two continuous distribution
 - `:wasserstein`: 1-Wasserstein (Earth Mover's) distance
   `W₁(F₁, F₂) = ∫₀¹ |F₁⁻¹(u) - F₂⁻¹(u)| du ≥ 0`.
 """
-function distribution_divergence(d1_in, d2_in; metric::Symbol=:tv)
+function distribution_divergence(d1_in, d2_in; metric::Symbol = :tv)
     metric in _VALID_DISAGREEMENT_METRICS ||
         throw(ArgumentError("metric must be one of $_VALID_DISAGREEMENT_METRICS, got :$metric"))
     d1 = _unwrap_dist(d1_in)
@@ -953,8 +1017,10 @@ function distribution_divergence(d1_in, d2_in; metric::Symbol=:tv)
         smin = Float64(min(Distributions.minimum(d1), Distributions.minimum(d2)))
         smax = Float64(max(Distributions.maximum(d1), Distributions.maximum(d2)))
         lo, hi = _active_bracket(Distributions.UnivariateDistribution[d1, d2], smin, smax)
-        base_panels = _build_panels(lo, hi, Distributions.UnivariateDistribution[d1, d2];
-                                    n_base=28)
+        base_panels = _build_panels(
+            lo, hi, Distributions.UnivariateDistribution[d1, d2];
+            n_base = 28
+        )
         diff_cdf = let d1 = d1, d2 = d2
             x -> Float64(Distributions.cdf(d1, x)) - Float64(Distributions.cdf(d2, x))
         end
@@ -962,9 +1028,13 @@ function distribution_divergence(d1_in, d2_in; metric::Symbol=:tv)
         f_w = let diff_cdf = diff_cdf
             x -> abs(diff_cdf(x))
         end
-        return max(0.0,
-                   _panel_integral(f_w, panels; nodes=_GL32_NODES,
-                                   weights=_GL32_WEIGHTS))
+        return max(
+            0.0,
+            _panel_integral(
+                f_w, panels; nodes = _GL32_NODES,
+                weights = _GL32_WEIGHTS
+            )
+        )
     end
 
     if metric === :kl
@@ -972,12 +1042,14 @@ function distribution_divergence(d1_in, d2_in; metric::Symbol=:tv)
         smax1 = Float64(Distributions.maximum(d1))
         smin2 = Float64(Distributions.minimum(d2))
         smax2 = Float64(Distributions.maximum(d2))
-        if smin1 < smin2 - 1e-12 || smax1 > smax2 + 1e-12
+        if smin1 < smin2 - 1.0e-12 || smax1 > smax2 + 1.0e-12
             return Inf
         end
         lo, hi = _active_bracket(Distributions.UnivariateDistribution[d1], smin1, smax1)
-        panels = _build_panels(lo, hi, Distributions.UnivariateDistribution[d1, d2];
-                               n_base=28)
+        panels = _build_panels(
+            lo, hi, Distributions.UnivariateDistribution[d1, d2];
+            n_base = 28
+        )
         f_kl = let d1 = d1, d2 = d2
             x -> begin
                 p1 = Float64(Distributions.pdf(d1, x))
@@ -987,7 +1059,7 @@ function distribution_divergence(d1_in, d2_in; metric::Symbol=:tv)
                 return p1 * (log(p1) - log(p2))
             end
         end
-        val = _panel_integral(f_kl, panels; nodes=_GL32_NODES, weights=_GL32_WEIGHTS)
+        val = _panel_integral(f_kl, panels; nodes = _GL32_NODES, weights = _GL32_WEIGHTS)
         return max(0.0, val)
     end
 
@@ -995,8 +1067,10 @@ function distribution_divergence(d1_in, d2_in; metric::Symbol=:tv)
     smin = Float64(min(Distributions.minimum(d1), Distributions.minimum(d2)))
     smax = Float64(max(Distributions.maximum(d1), Distributions.maximum(d2)))
     lo, hi = _active_bracket(Distributions.UnivariateDistribution[d1, d2], smin, smax)
-    base_panels = _build_panels(lo, hi, Distributions.UnivariateDistribution[d1, d2];
-                                n_base=28)
+    base_panels = _build_panels(
+        lo, hi, Distributions.UnivariateDistribution[d1, d2];
+        n_base = 28
+    )
 
     if metric === :tv
         diff_pdf = let d1 = d1, d2 = d2
@@ -1006,8 +1080,12 @@ function distribution_divergence(d1_in, d2_in; metric::Symbol=:tv)
         f_tv = let diff_pdf = diff_pdf
             x -> abs(diff_pdf(x))
         end
-        return clamp(0.5 * _panel_integral(f_tv, panels; nodes=_GL32_NODES,
-                                           weights=_GL32_WEIGHTS), 0.0, 1.0)
+        return clamp(
+            0.5 * _panel_integral(
+                f_tv, panels; nodes = _GL32_NODES,
+                weights = _GL32_WEIGHTS
+            ), 0.0, 1.0
+        )
     else
         # :js
         f_js = let d1 = d1, d2 = d2
@@ -1022,8 +1100,12 @@ function distribution_divergence(d1_in, d2_in; metric::Symbol=:tv)
                 return acc
             end
         end
-        return clamp(_panel_integral(f_js, base_panels; nodes=_GL32_NODES,
-                                     weights=_GL32_WEIGHTS), 0.0, log(2.0))
+        return clamp(
+            _panel_integral(
+                f_js, base_panels; nodes = _GL32_NODES,
+                weights = _GL32_WEIGHTS
+            ), 0.0, log(2.0)
+        )
     end
 end
 
@@ -1050,9 +1132,11 @@ Compute the `E × E` pairwise inter-expert disagreement matrix using
 Diagonal entries are identically `0.0`. Symmetric metrics (`:js`, `:tv`, `:wasserstein`)
 enforce exact symmetry `M[i, j] == M[j, i]`.
 """
-function expert_disagreement_matrix(dists::AbstractVector;
-                                    metric::Symbol=:js,
-                                    expert_names::Union{Nothing,AbstractVector}=nothing)
+function expert_disagreement_matrix(
+        dists::AbstractVector;
+        metric::Symbol = :js,
+        expert_names::Union{Nothing, AbstractVector} = nothing
+    )
     E = length(dists)
     E >= 1 || throw(ArgumentError("at least 1 expert distribution is required"))
     metric in _VALID_DISAGREEMENT_METRICS ||

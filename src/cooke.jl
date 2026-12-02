@@ -23,18 +23,20 @@ statistical accuracy (calibration) and informativeness in Cooke's Classical Mode
 struct SeedQuestion
     name::Symbol
     realization::Float64
-    intrinsic_low::Union{Nothing,Float64}
-    intrinsic_high::Union{Nothing,Float64}
+    intrinsic_low::Union{Nothing, Float64}
+    intrinsic_high::Union{Nothing, Float64}
     support_low::Float64
     support_high::Float64
     scale::Symbol
 
-    function SeedQuestion(name::Union{Symbol,AbstractString}, realization::Real;
-                          intrinsic_low::Union{Nothing,Real}=nothing,
-                          intrinsic_high::Union{Nothing,Real}=nothing,
-                          support_low::Real=-Inf,
-                          support_high::Real=Inf,
-                          scale::Symbol=:uniform)
+    function SeedQuestion(
+            name::Union{Symbol, AbstractString}, realization::Real;
+            intrinsic_low::Union{Nothing, Real} = nothing,
+            intrinsic_high::Union{Nothing, Real} = nothing,
+            support_low::Real = -Inf,
+            support_high::Real = Inf,
+            scale::Symbol = :uniform
+        )
         r = Float64(realization)
         isfinite(r) ||
             throw(ArgumentError("seed realization must be finite, got $realization"))
@@ -49,17 +51,29 @@ struct SeedQuestion
             isfinite(ih) || throw(ArgumentError("intrinsic_high must be finite, got $ih"))
         end
         if il !== nothing && ih !== nothing && !(il < ih)
-            throw(QuantileOrderError(:intrinsic_range, [il, ih],
-                                     "intrinsic_low ($il) must be < intrinsic_high ($ih)"))
+            throw(
+                QuantileOrderError(
+                    :intrinsic_range, [il, ih],
+                    "intrinsic_low ($il) must be < intrinsic_high ($ih)"
+                )
+            )
         end
         sl = Float64(support_low)
         sh = Float64(support_high)
         (!isnan(sl) && !isnan(sh) && sl < sh) ||
-            throw(QuantileOrderError(:support, [sl, sh],
-                                     "support_low ($sl) must be < support_high ($sh)"))
+            throw(
+            QuantileOrderError(
+                :support, [sl, sh],
+                "support_low ($sl) must be < support_high ($sh)"
+            )
+        )
         (sl <= r <= sh) ||
-            throw(QuantileOrderError(:realization, [sl, r, sh],
-                                     "seed realization $r lies outside support [$sl, $sh]"))
+            throw(
+            QuantileOrderError(
+                :realization, [sl, r, sh],
+                "seed realization $r lies outside support [$sl, $sh]"
+            )
+        )
         if scale === :log_uniform && r <= 0.0
             throw(ArgumentError("log_uniform scale requires strictly positive realization, got $r"))
         end
@@ -77,31 +91,41 @@ background measure.
 """
 struct TargetQuestion
     name::Symbol
-    intrinsic_low::Union{Nothing,Float64}
-    intrinsic_high::Union{Nothing,Float64}
+    intrinsic_low::Union{Nothing, Float64}
+    intrinsic_high::Union{Nothing, Float64}
     support_low::Float64
     support_high::Float64
     scale::Symbol
 
-    function TargetQuestion(name::Union{Symbol,AbstractString};
-                            intrinsic_low::Union{Nothing,Real}=nothing,
-                            intrinsic_high::Union{Nothing,Real}=nothing,
-                            support_low::Real=-Inf,
-                            support_high::Real=Inf,
-                            scale::Symbol=:uniform)
+    function TargetQuestion(
+            name::Union{Symbol, AbstractString};
+            intrinsic_low::Union{Nothing, Real} = nothing,
+            intrinsic_high::Union{Nothing, Real} = nothing,
+            support_low::Real = -Inf,
+            support_high::Real = Inf,
+            scale::Symbol = :uniform
+        )
         scale in (:uniform, :log_uniform) ||
             throw(ArgumentError("scale must be :uniform or :log_uniform, got :$scale"))
         il = intrinsic_low === nothing ? nothing : Float64(intrinsic_low)
         ih = intrinsic_high === nothing ? nothing : Float64(intrinsic_high)
         if il !== nothing && ih !== nothing && !(il < ih)
-            throw(QuantileOrderError(:intrinsic_range, [il, ih],
-                                     "intrinsic_low ($il) must be < intrinsic_high ($ih)"))
+            throw(
+                QuantileOrderError(
+                    :intrinsic_range, [il, ih],
+                    "intrinsic_low ($il) must be < intrinsic_high ($ih)"
+                )
+            )
         end
         sl = Float64(support_low)
         sh = Float64(support_high)
         (!isnan(sl) && !isnan(sh) && sl < sh) ||
-            throw(QuantileOrderError(:support, [sl, sh],
-                                     "support_low ($sl) must be < support_high ($sh)"))
+            throw(
+            QuantileOrderError(
+                :support, [sl, sh],
+                "support_low ($sl) must be < support_high ($sh)"
+            )
+        )
         return new(Symbol(name), il, ih, sl, sh, scale)
     end
 end
@@ -123,23 +147,37 @@ struct ExpertAssessment
     seed_quantiles::Matrix{Float64}
     target_quantiles::Matrix{Float64}
 
-    function ExpertAssessment(expert::Union{Symbol,AbstractString},
-                              seed_quantiles::AbstractMatrix{<:Real},
-                              target_quantiles::AbstractMatrix{<:Real}=Matrix{Float64}(undef,
-                                                                                       0,
-                                                                                       size(seed_quantiles,
-                                                                                            2));
-                              probs::AbstractVector{<:Real}=[0.05, 0.50, 0.95])
+    function ExpertAssessment(
+            expert::Union{Symbol, AbstractString},
+            seed_quantiles::AbstractMatrix{<:Real},
+            target_quantiles::AbstractMatrix{<:Real} = Matrix{Float64}(
+                undef,
+                0,
+                size(
+                    seed_quantiles,
+                    2
+                )
+            );
+            probs::AbstractVector{<:Real} = [0.05, 0.5, 0.95]
+        )
         p = Float64[Float64(x) for x in probs]
         length(p) >= 1 ||
             throw(ArgumentError("probs must contain at least one quantile level"))
         for i in eachindex(p)
             (isfinite(p[i]) && 0.0 < p[i] < 1.0) ||
-                throw(QuantileOrderError(:probs, p,
-                                         "quantile probabilities must lie in (0, 1), got $(p[i])"))
+                throw(
+                QuantileOrderError(
+                    :probs, p,
+                    "quantile probabilities must lie in (0, 1), got $(p[i])"
+                )
+            )
             if i > 1 && !(p[i] > p[i - 1])
-                throw(QuantileOrderError(:probs, p,
-                                         "quantile probabilities must be strictly increasing"))
+                throw(
+                    QuantileOrderError(
+                        :probs, p,
+                        "quantile probabilities must be strictly increasing"
+                    )
+                )
             end
         end
         sq = Matrix{Float64}(seed_quantiles)
@@ -155,11 +193,19 @@ struct ExpertAssessment
                 row = vec(mat[r, :])
                 for c in eachindex(row)
                     isfinite(row[c]) ||
-                        throw(QuantileOrderError(tag, row,
-                                                 "non-finite quantile $(row[c]) in $tag row $r for expert :$expert"))
+                        throw(
+                        QuantileOrderError(
+                            tag, row,
+                            "non-finite quantile $(row[c]) in $tag row $r for expert :$expert"
+                        )
+                    )
                     if c > 1 && !(row[c] > row[c - 1])
-                        throw(QuantileOrderError(tag, row,
-                                                 "non-increasing quantiles in $tag row $r for expert :$expert: $row"))
+                        throw(
+                            QuantileOrderError(
+                                tag, row,
+                                "non-increasing quantiles in $tag row $r for expert :$expert: $row"
+                            )
+                        )
                     end
                 end
             end
@@ -222,8 +268,8 @@ struct CookeResult
     ew_information_seed::Float64
     ew_information_all::Float64
     ew_combined_score::Float64
-    seed_intrinsic_ranges::Vector{Tuple{Float64,Float64}}
-    target_intrinsic_ranges::Vector{Tuple{Float64,Float64}}
+    seed_intrinsic_ranges::Vector{Tuple{Float64, Float64}}
+    target_intrinsic_ranges::Vector{Tuple{Float64, Float64}}
 end
 
 """
@@ -302,10 +348,12 @@ inter-quantile bins, `p_theor` is the theoretical inter-quantile probability vec
 (default `power = 1.0`). Evaluates the upper tail directly via `ccdf(Chisq(K - 1), ...)` to
 preserve accuracy in extreme tails.
 """
-function cooke_calibration_score(s_emp::AbstractVector{<:Real},
-                                 p_theor::AbstractVector{<:Real},
-                                 M::Real;
-                                 power::Real=1.0)
+function cooke_calibration_score(
+        s_emp::AbstractVector{<:Real},
+        p_theor::AbstractVector{<:Real},
+        M::Real;
+        power::Real = 1.0
+    )
     length(s_emp) == length(p_theor) ||
         throw(ArgumentError("s_emp length ($(length(s_emp))) must equal p_theor length ($(length(p_theor)))"))
     K = length(p_theor)
@@ -321,9 +369,9 @@ function cooke_calibration_score(s_emp::AbstractVector{<:Real},
         throw(ArgumentError("s_emp entries must be finite and nonnegative"))
     all(x -> isfinite(x) && x > 0.0, p) ||
         throw(ArgumentError("p_theor entries must be finite and strictly positive"))
-    abs(sum(s) - 1.0) <= 1e-8 ||
+    abs(sum(s) - 1.0) <= 1.0e-8 ||
         throw(ArgumentError("s_emp must sum to 1, got $(sum(s))"))
-    abs(sum(p) - 1.0) <= 1e-8 ||
+    abs(sum(p) - 1.0) <= 1.0e-8 ||
         throw(ArgumentError("p_theor must sum to 1, got $(sum(p))"))
     rel_info = _relative_information(s, p)
     stat = 2.0 * pf * Mf * rel_info
@@ -347,11 +395,13 @@ where `b_k` is the background mass of the `k`-th inter-quantile interval. Equals
 and only if the expert's quantiles coincide with the background distribution on
 `[intrinsic_low, intrinsic_high]`.
 """
-function cooke_information_score(quantiles::AbstractVector{<:Real},
-                                 intrinsic_low::Real,
-                                 intrinsic_high::Real,
-                                 probs::AbstractVector{<:Real}=[0.05, 0.50, 0.95];
-                                 scale::Symbol=:uniform)
+function cooke_information_score(
+        quantiles::AbstractVector{<:Real},
+        intrinsic_low::Real,
+        intrinsic_high::Real,
+        probs::AbstractVector{<:Real} = [0.05, 0.5, 0.95];
+        scale::Symbol = :uniform
+    )
     r = length(probs)
     length(quantiles) == r ||
         throw(ArgumentError("quantiles length ($(length(quantiles))) must equal probs length ($r)"))
@@ -362,13 +412,21 @@ function cooke_information_score(quantiles::AbstractVector{<:Real},
     qs = Float64[Float64(x) for x in quantiles]
     ps = Float64[Float64(x) for x in probs]
     (isfinite(lo) && isfinite(hi) && lo < hi) ||
-        throw(QuantileOrderError(:intrinsic_range, [lo, hi],
-                                 "intrinsic range must satisfy intrinsic_low < intrinsic_high, got [$lo, $hi]"))
+        throw(
+        QuantileOrderError(
+            :intrinsic_range, [lo, hi],
+            "intrinsic range must satisfy intrinsic_low < intrinsic_high, got [$lo, $hi]"
+        )
+    )
     for i in eachindex(qs)
         isfinite(qs[i]) || throw(QuantileOrderError(:quantiles, qs, "non-finite quantile"))
         if i > 1 && !(qs[i] > qs[i - 1])
-            throw(QuantileOrderError(:quantiles, qs,
-                                     "quantiles must be strictly increasing, got $qs"))
+            throw(
+                QuantileOrderError(
+                    :quantiles, qs,
+                    "quantiles must be strictly increasing, got $qs"
+                )
+            )
         end
         (isfinite(ps[i]) && 0.0 < ps[i] < 1.0) ||
             throw(QuantileOrderError(:probs, ps, "probs must lie strictly in (0, 1)"))
@@ -377,8 +435,12 @@ function cooke_information_score(quantiles::AbstractVector{<:Real},
         end
     end
     (lo < qs[1] && qs[end] < hi) ||
-        throw(QuantileOrderError(:quantiles, qs,
-                                 "quantiles $qs must lie strictly inside intrinsic range ($lo, $hi)"))
+        throw(
+        QuantileOrderError(
+            :quantiles, qs,
+            "quantiles $qs must lie strictly inside intrinsic range ($lo, $hi)"
+        )
+    )
     p_bins = _bin_probabilities(ps)
     z = Vector{Float64}(undef, r + 2)
     if scale === :uniform
@@ -405,13 +467,15 @@ end
 # 3. Intrinsic Range & Exact Minimum-Information DM Quantile Pooling
 # ==============================================================================
 
-function _intrinsic_range(expert_quantiles::Matrix{Float64}, overshoot::Float64;
-                          realization::Union{Nothing,Float64}=nothing,
-                          explicit_low::Union{Nothing,Float64}=nothing,
-                          explicit_high::Union{Nothing,Float64}=nothing,
-                          support_low::Float64=-Inf,
-                          support_high::Float64=Inf,
-                          scale::Symbol=:uniform)
+function _intrinsic_range(
+        expert_quantiles::Matrix{Float64}, overshoot::Float64;
+        realization::Union{Nothing, Float64} = nothing,
+        explicit_low::Union{Nothing, Float64} = nothing,
+        explicit_high::Union{Nothing, Float64} = nothing,
+        support_low::Float64 = -Inf,
+        support_high::Float64 = Inf,
+        scale::Symbol = :uniform
+    )
     # expert_quantiles has shape (E, r) for a single item
     min_q = minimum(@view expert_quantiles[:, 1])
     max_q = maximum(@view expert_quantiles[:, end])
@@ -448,13 +512,19 @@ function _intrinsic_range(expert_quantiles::Matrix{Float64}, overshoot::Float64;
     end
 
     (L_star < min_q && max_q < U_star) ||
-        throw(QuantileOrderError(:intrinsic_range, [L_star, min_q, max_q, U_star],
-                                 "intrinsic range [$L_star, $U_star] must strictly enclose all expert quantiles [$min_q, $max_q]"))
+        throw(
+        QuantileOrderError(
+            :intrinsic_range, [L_star, min_q, max_q, U_star],
+            "intrinsic range [$L_star, $U_star] must strictly enclose all expert quantiles [$min_q, $max_q]"
+        )
+    )
     return (L_star, U_star)
 end
 
-function _piecewise_uniform_cdf(x::Float64, knots::Vector{Float64},
-                                cdf_knots::Vector{Float64})
+function _piecewise_uniform_cdf(
+        x::Float64, knots::Vector{Float64},
+        cdf_knots::Vector{Float64}
+    )
     x <= knots[1] && return 0.0
     x >= knots[end] && return 1.0
     idx = searchsortedlast(knots, x)
@@ -465,12 +535,14 @@ function _piecewise_uniform_cdf(x::Float64, knots::Vector{Float64},
     return cdf_knots[idx] + t * (cdf_knots[idx + 1] - cdf_knots[idx])
 end
 
-function _pool_piecewise_uniform_quantiles(item_quantiles::Matrix{Float64},
-                                           weights::Vector{Float64},
-                                           L_star::Float64,
-                                           U_star::Float64,
-                                           probs::Vector{Float64};
-                                           scale::Symbol=:uniform)
+function _pool_piecewise_uniform_quantiles(
+        item_quantiles::Matrix{Float64},
+        weights::Vector{Float64},
+        L_star::Float64,
+        U_star::Float64,
+        probs::Vector{Float64};
+        scale::Symbol = :uniform
+    )
     # item_quantiles: E × r for one item; weights sum to 1
     E, r = size(item_quantiles)
     use_log = (scale === :log_uniform)
@@ -528,14 +600,16 @@ function _pool_piecewise_uniform_quantiles(item_quantiles::Matrix{Float64},
     return dm_q
 end
 
-function _evaluate_dm(seed_reals::Vector{Float64},
-                      seed_scales::Vector{Symbol},
-                      seed_ranges::Vector{Tuple{Float64,Float64}},
-                      seed_tensor::Array{Float64,3},
-                      weights_per_seed::Matrix{Float64},
-                      probs::Vector{Float64},
-                      p_bins::Vector{Float64},
-                      power::Float64)
+function _evaluate_dm(
+        seed_reals::Vector{Float64},
+        seed_scales::Vector{Symbol},
+        seed_ranges::Vector{Tuple{Float64, Float64}},
+        seed_tensor::Array{Float64, 3},
+        weights_per_seed::Matrix{Float64},
+        probs::Vector{Float64},
+        p_bins::Vector{Float64},
+        power::Float64
+    )
     M = length(seed_reals)
     r = length(probs)
     K = r + 1
@@ -545,12 +619,16 @@ function _evaluate_dm(seed_reals::Vector{Float64},
     for m in 1:M
         L_star, U_star = seed_ranges[m]
         w_m = vec(weights_per_seed[m, :])
-        q_m = _pool_piecewise_uniform_quantiles(seed_tensor[:, m, :], w_m, L_star, U_star,
-                                                probs; scale=seed_scales[m])
+        q_m = _pool_piecewise_uniform_quantiles(
+            seed_tensor[:, m, :], w_m, L_star, U_star,
+            probs; scale = seed_scales[m]
+        )
         dm_seed_q[m, :] .= q_m
         counts[_realization_bin(seed_reals[m], q_m)] += 1
-        info_sum += cooke_information_score(q_m, L_star, U_star, probs;
-                                            scale=seed_scales[m])
+        info_sum += cooke_information_score(
+            q_m, L_star, U_star, probs;
+            scale = seed_scales[m]
+        )
     end
     s_emp = counts ./ M
     cal = cooke_calibration_score(s_emp, p_bins, M; power)
@@ -586,13 +664,15 @@ Run Cooke's (1991) Classical Model of performance-weighted expert elicitation ac
 - Always computes the equal-weight Decision Maker (`EW-DM`) alongside the performance-weighted
   Decision Maker (`PW-DM`) for direct comparison.
 """
-function cooke_classical_model(seeds::AbstractVector{SeedQuestion},
-                               experts::AbstractVector{ExpertAssessment};
-                               targets::Union{Nothing,AbstractVector{TargetQuestion}}=nothing,
-                               overshoot::Real=0.10,
-                               alpha_grid::Union{Symbol,AbstractVector{<:Real}}=:auto,
-                               item_weights::Bool=false,
-                               power::Real=1.0)
+function cooke_classical_model(
+        seeds::AbstractVector{SeedQuestion},
+        experts::AbstractVector{ExpertAssessment};
+        targets::Union{Nothing, AbstractVector{TargetQuestion}} = nothing,
+        overshoot::Real = 0.1,
+        alpha_grid::Union{Symbol, AbstractVector{<:Real}} = :auto,
+        item_weights::Bool = false,
+        power::Real = 1.0
+    )
     M = length(seeds)
     E = length(experts)
     M >= 1 || throw(ArgumentError("at least 1 SeedQuestion is required"))
@@ -633,8 +713,8 @@ function cooke_classical_model(seeds::AbstractVector{SeedQuestion},
     target_scales = Symbol[t.scale for t in target_objs]
 
     # Assemble 3D tensors (E, M, r) and (E, T, r)
-    seed_tensor = Array{Float64,3}(undef, E, M, r)
-    target_tensor = Array{Float64,3}(undef, E, T, r)
+    seed_tensor = Array{Float64, 3}(undef, E, M, r)
+    target_tensor = Array{Float64, 3}(undef, E, T, r)
     for (ei, e) in enumerate(experts)
         seed_tensor[ei, :, :] .= e.seed_quantiles
         if T > 0
@@ -643,26 +723,30 @@ function cooke_classical_model(seeds::AbstractVector{SeedQuestion},
     end
 
     # Intrinsic ranges
-    seed_ranges = Vector{Tuple{Float64,Float64}}(undef, M)
+    seed_ranges = Vector{Tuple{Float64, Float64}}(undef, M)
     for m in 1:M
         s = seeds[m]
-        seed_ranges[m] = _intrinsic_range(seed_tensor[:, m, :], ov;
-                                          realization=s.realization,
-                                          explicit_low=s.intrinsic_low,
-                                          explicit_high=s.intrinsic_high,
-                                          support_low=s.support_low,
-                                          support_high=s.support_high,
-                                          scale=s.scale)
+        seed_ranges[m] = _intrinsic_range(
+            seed_tensor[:, m, :], ov;
+            realization = s.realization,
+            explicit_low = s.intrinsic_low,
+            explicit_high = s.intrinsic_high,
+            support_low = s.support_low,
+            support_high = s.support_high,
+            scale = s.scale
+        )
     end
-    target_ranges = Vector{Tuple{Float64,Float64}}(undef, T)
+    target_ranges = Vector{Tuple{Float64, Float64}}(undef, T)
     for t in 1:T
         tq = target_objs[t]
-        target_ranges[t] = _intrinsic_range(target_tensor[:, t, :], ov;
-                                            explicit_low=tq.intrinsic_low,
-                                            explicit_high=tq.intrinsic_high,
-                                            support_low=tq.support_low,
-                                            support_high=tq.support_high,
-                                            scale=tq.scale)
+        target_ranges[t] = _intrinsic_range(
+            target_tensor[:, t, :], ov;
+            explicit_low = tq.intrinsic_low,
+            explicit_high = tq.intrinsic_high,
+            support_low = tq.support_low,
+            support_high = tq.support_high,
+            scale = tq.scale
+        )
     end
 
     # Expert calibration and information scores
@@ -677,21 +761,29 @@ function cooke_classical_model(seeds::AbstractVector{SeedQuestion},
             q_em = vec(seed_tensor[ei, m, :])
             counts[_realization_bin(seed_reals[m], q_em)] += 1
             L_s, U_s = seed_ranges[m]
-            info_mat_seed[ei, m] = cooke_information_score(q_em, L_s, U_s, probs;
-                                                           scale=seed_scales[m])
+            info_mat_seed[ei, m] = cooke_information_score(
+                q_em, L_s, U_s, probs;
+                scale = seed_scales[m]
+            )
         end
-        cal[ei] = cooke_calibration_score(counts ./ M, p_bins, M; power=pw)
+        cal[ei] = cooke_calibration_score(counts ./ M, p_bins, M; power = pw)
         for t in 1:T
             q_et = vec(target_tensor[ei, t, :])
             L_t, U_t = target_ranges[t]
-            info_mat_target[ei, t] = cooke_information_score(q_et, L_t, U_t, probs;
-                                                             scale=target_scales[t])
+            info_mat_target[ei, t] = cooke_information_score(
+                q_et, L_t, U_t, probs;
+                scale = target_scales[t]
+            )
         end
     end
     info_seed = Float64[mean(@view info_mat_seed[ei, :]) for ei in 1:E]
-    info_all = Float64[(sum(@view info_mat_seed[ei, :]) +
-                        (T > 0 ? sum(@view info_mat_target[ei, :]) : 0.0)) / (M + T)
-                       for ei in 1:E]
+    info_all = Float64[
+        (
+            sum(@view info_mat_seed[ei, :]) +
+                (T > 0 ? sum(@view info_mat_target[ei, :]) : 0.0)
+        ) / (M + T)
+            for ei in 1:E
+    ]
 
     # Candidate alpha grid
     alphas = if alpha_grid === :auto
@@ -728,8 +820,10 @@ function cooke_classical_model(seeds::AbstractVector{SeedQuestion},
         if item_weights
             ok = true
             for m in 1:M
-                raw_m = Float64[active_mask[ei] ? cal[ei] * info_mat_seed[ei, m] : 0.0
-                                for ei in 1:E]
+                raw_m = Float64[
+                    active_mask[ei] ? cal[ei] * info_mat_seed[ei, m] : 0.0
+                        for ei in 1:E
+                ]
                 wm = _normalize_weights_checked(raw_m)
                 if wm === nothing
                     ok = false
@@ -744,12 +838,14 @@ function cooke_classical_model(seeds::AbstractVector{SeedQuestion},
             end
         end
 
-        dm_sq, dm_c, dm_i, dm_comb = _evaluate_dm(seed_reals, seed_scales, seed_ranges,
-                                                  seed_tensor, w_seed_mat, probs, p_bins,
-                                                  pw)
+        dm_sq, dm_c, dm_i, dm_comb = _evaluate_dm(
+            seed_reals, seed_scales, seed_ranges,
+            seed_tensor, w_seed_mat, probs, p_bins,
+            pw
+        )
         n_act = count(>(0.0), w_global)
         push!(trace, CookeAlphaTrace(a, n_act, dm_c, dm_i, dm_comb, w_global))
-        if dm_comb > best_combined + 1e-15
+        if dm_comb > best_combined + 1.0e-15
             best_combined = dm_comb
             best_idx = length(trace)
             best_seed_q = dm_sq
@@ -762,9 +858,11 @@ function cooke_classical_model(seeds::AbstractVector{SeedQuestion},
     if best_idx == 0
         w_eq = fill(1.0 / E, E)
         w_seed_mat = repeat(w_eq', M, 1)
-        dm_sq, dm_c, dm_i, dm_comb = _evaluate_dm(seed_reals, seed_scales, seed_ranges,
-                                                  seed_tensor, w_seed_mat, probs, p_bins,
-                                                  pw)
+        dm_sq, dm_c, dm_i, dm_comb = _evaluate_dm(
+            seed_reals, seed_scales, seed_ranges,
+            seed_tensor, w_seed_mat, probs, p_bins,
+            pw
+        )
         push!(trace, CookeAlphaTrace(0.0, E, dm_c, dm_i, dm_comb, w_eq))
         best_idx = 1
         best_seed_q = dm_sq
@@ -782,48 +880,62 @@ function cooke_classical_model(seeds::AbstractVector{SeedQuestion},
     dm_info_target_sum = 0.0
     for t in 1:T
         if item_weights
-            raw_t = Float64[cal[ei] >= alpha_star ? cal[ei] * info_mat_target[ei, t] : 0.0
-                            for ei in 1:E]
+            raw_t = Float64[
+                cal[ei] >= alpha_star ? cal[ei] * info_mat_target[ei, t] : 0.0
+                    for ei in 1:E
+            ]
             wt = _normalize_weights_checked(raw_t)
             w_target_mat[t, :] .= wt === nothing ? best_w_global : wt
         else
             w_target_mat[t, :] .= best_w_global
         end
         L_t, U_t = target_ranges[t]
-        q_t = _pool_piecewise_uniform_quantiles(target_tensor[:, t, :],
-                                                vec(w_target_mat[t, :]), L_t, U_t, probs;
-                                                scale=target_scales[t])
+        q_t = _pool_piecewise_uniform_quantiles(
+            target_tensor[:, t, :],
+            vec(w_target_mat[t, :]), L_t, U_t, probs;
+            scale = target_scales[t]
+        )
         dm_target_q[t, :] .= q_t
-        dm_info_target_sum += cooke_information_score(q_t, L_t, U_t, probs;
-                                                      scale=target_scales[t])
+        dm_info_target_sum += cooke_information_score(
+            q_t, L_t, U_t, probs;
+            scale = target_scales[t]
+        )
     end
     dm_info_all = (chosen.dm_information * M + dm_info_target_sum) / (M + T)
 
     # Equal-weight Decision Maker (EW-DM)
     ew = fill(1.0 / E, E)
     ew_seed_mat = repeat(ew', M, 1)
-    ew_seed_q, ew_cal, ew_info_seed, ew_comb = _evaluate_dm(seed_reals, seed_scales,
-                                                            seed_ranges, seed_tensor,
-                                                            ew_seed_mat, probs, p_bins, pw)
+    ew_seed_q, ew_cal, ew_info_seed, ew_comb = _evaluate_dm(
+        seed_reals, seed_scales,
+        seed_ranges, seed_tensor,
+        ew_seed_mat, probs, p_bins, pw
+    )
     ew_target_q = Matrix{Float64}(undef, T, r)
     ew_info_target_sum = 0.0
     for t in 1:T
         L_t, U_t = target_ranges[t]
-        q_t = _pool_piecewise_uniform_quantiles(target_tensor[:, t, :], ew, L_t, U_t, probs;
-                                                scale=target_scales[t])
+        q_t = _pool_piecewise_uniform_quantiles(
+            target_tensor[:, t, :], ew, L_t, U_t, probs;
+            scale = target_scales[t]
+        )
         ew_target_q[t, :] .= q_t
-        ew_info_target_sum += cooke_information_score(q_t, L_t, U_t, probs;
-                                                      scale=target_scales[t])
+        ew_info_target_sum += cooke_information_score(
+            q_t, L_t, U_t, probs;
+            scale = target_scales[t]
+        )
     end
     ew_info_all = (ew_info_seed * M + ew_info_target_sum) / (M + T)
 
-    return CookeResult(exp_names, seed_names, target_names, probs, ov, item_weights, pw,
-                       cal, info_seed, info_all, info_mat_seed, info_mat_target, unnorm_w,
-                       best_w_global, best_w_seed, w_target_mat, ew, alpha_star, trace,
-                       best_seed_q, dm_target_q, chosen.dm_calibration,
-                       chosen.dm_information, dm_info_all, chosen.dm_combined_score,
-                       ew_seed_q, ew_target_q, ew_cal, ew_info_seed, ew_info_all, ew_comb,
-                       seed_ranges, target_ranges)
+    return CookeResult(
+        exp_names, seed_names, target_names, probs, ov, item_weights, pw,
+        cal, info_seed, info_all, info_mat_seed, info_mat_target, unnorm_w,
+        best_w_global, best_w_seed, w_target_mat, ew, alpha_star, trace,
+        best_seed_q, dm_target_q, chosen.dm_calibration,
+        chosen.dm_information, dm_info_all, chosen.dm_combined_score,
+        ew_seed_q, ew_target_q, ew_cal, ew_info_seed, ew_info_all, ew_comb,
+        seed_ranges, target_ranges
+    )
 end
 
 """
@@ -838,12 +950,14 @@ seed `m` with both the performance-weighted DM (`PW-DM`) and equal-weight DM (`E
 Returns out-of-sample calibration, mean information, combined score, and per-fold weight
 stability diagnostics.
 """
-function cooke_cross_validate(seeds::AbstractVector{SeedQuestion},
-                              experts::AbstractVector{ExpertAssessment};
-                              overshoot::Real=0.10,
-                              alpha_grid::Union{Symbol,AbstractVector{<:Real}}=:auto,
-                              item_weights::Bool=false,
-                              power::Real=1.0)
+function cooke_cross_validate(
+        seeds::AbstractVector{SeedQuestion},
+        experts::AbstractVector{ExpertAssessment};
+        overshoot::Real = 0.1,
+        alpha_grid::Union{Symbol, AbstractVector{<:Real}} = :auto,
+        item_weights::Bool = false,
+        power::Real = 1.0
+    )
     M = length(seeds)
     E = length(experts)
     M >= 2 ||
@@ -870,15 +984,25 @@ function cooke_cross_validate(seeds::AbstractVector{SeedQuestion},
         train_seeds = seeds[train_idx]
         s_m = seeds[m]
         L_m, U_m = full.seed_intrinsic_ranges[m]
-        held_target = [TargetQuestion(s_m.name; intrinsic_low=L_m, intrinsic_high=U_m,
-                                      support_low=s_m.support_low,
-                                      support_high=s_m.support_high, scale=s_m.scale)]
-        train_experts = ExpertAssessment[ExpertAssessment(e.expert,
-                                                          e.seed_quantiles[train_idx, :],
-                                                          e.seed_quantiles[m:m, :];
-                                                          probs=e.probs) for e in experts]
-        fit_m = cooke_classical_model(train_seeds, train_experts; targets=held_target,
-                                      overshoot, alpha_grid, item_weights, power)
+        held_target = [
+            TargetQuestion(
+                s_m.name; intrinsic_low = L_m, intrinsic_high = U_m,
+                support_low = s_m.support_low,
+                support_high = s_m.support_high, scale = s_m.scale
+            ),
+        ]
+        train_experts = ExpertAssessment[
+            ExpertAssessment(
+                e.expert,
+                e.seed_quantiles[train_idx, :],
+                e.seed_quantiles[m:m, :];
+                probs = e.probs
+            ) for e in experts
+        ]
+        fit_m = cooke_classical_model(
+            train_seeds, train_experts; targets = held_target,
+            overshoot, alpha_grid, item_weights, power
+        )
         fold_alphas[m] = fit_m.alpha_star
         fold_weights[m, :] .= fit_m.global_weights
         q_pw = vec(fit_m.dm_target_quantiles[1, :])
@@ -892,8 +1016,8 @@ function cooke_cross_validate(seeds::AbstractVector{SeedQuestion},
         ew_bins[m] = b_ew
         pw_counts[b_pw] += 1
         ew_counts[b_ew] += 1
-        pw_info_sum += cooke_information_score(q_pw, L_m, U_m, probs; scale=s_m.scale)
-        ew_info_sum += cooke_information_score(q_ew, L_m, U_m, probs; scale=s_m.scale)
+        pw_info_sum += cooke_information_score(q_pw, L_m, U_m, probs; scale = s_m.scale)
+        ew_info_sum += cooke_information_score(q_ew, L_m, U_m, probs; scale = s_m.scale)
     end
 
     pw_cal = cooke_calibration_score(pw_counts ./ M, p_bins, M; power)
@@ -901,8 +1025,10 @@ function cooke_cross_validate(seeds::AbstractVector{SeedQuestion},
     pw_info = pw_info_sum / M
     ew_info = ew_info_sum / M
 
-    return CookeCrossValidation(full.seed_names, full.experts, probs, pw_cal, pw_info,
-                                pw_cal * pw_info, ew_cal, ew_info, ew_cal * ew_info,
-                                fold_alphas, fold_weights, pw_oos_q, ew_oos_q, pw_bins,
-                                ew_bins)
+    return CookeCrossValidation(
+        full.seed_names, full.experts, probs, pw_cal, pw_info,
+        pw_cal * pw_info, ew_cal, ew_info, ew_cal * ew_info,
+        fold_alphas, fold_weights, pw_oos_q, ew_oos_q, pw_bins,
+        ew_bins
+    )
 end

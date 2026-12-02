@@ -4,8 +4,8 @@ using DecisionAnalysis: DecisionAnalysis, AdditiveUtility, CredalSet, SampleBeli
 using Distributions: Distributions
 using EcologicalInterfaces: parameter_draws
 using ExpertElicitation: ExpertElicitation, AHPGroupResult, AHPResult, ElicitedPrior,
-                         FittedElicitation, LinearPool, LogarithmicPool, MCDAWeightResult,
-                         MCModel, MCNode, MedianPool, mc_prob, ndunc, ndvar, nvariates
+    FittedElicitation, LinearPool, LogarithmicPool, MCDAWeightResult,
+    MCModel, MCNode, MedianPool, mc_prob, ndunc, ndvar, nvariates
 using Random: AbstractRNG, Xoshiro
 using Statistics: Statistics, mean, median, std, var
 
@@ -15,17 +15,19 @@ function _unwrap(d)
     return throw(ArgumentError("expected a Distributions.UnivariateDistribution or FittedElicitation, got $(typeof(d))"))
 end
 
-function _discretise_dist(d::Distributions.UnivariateDistribution,
-                          grid::Vector{Float64},
-                          mode::Symbol,
-                          absorb_tails::Bool)
+function _discretise_dist(
+        d::Distributions.UnivariateDistribution,
+        grid::Vector{Float64},
+        mode::Symbol,
+        absorb_tails::Bool
+    )
     if mode === :cdf_bins
         S = length(grid) - 1
         p = Vector{Float64}(undef, S)
         for s in 1:S
             lo_cdf = (s == 1 && absorb_tails) ? 0.0 : Float64(Distributions.cdf(d, grid[s]))
             hi_cdf = (s == S && absorb_tails) ? 1.0 :
-                     Float64(Distributions.cdf(d, grid[s + 1]))
+                Float64(Distributions.cdf(d, grid[s + 1]))
             p[s] = max(0.0, hi_cdf - lo_cdf)
         end
     elseif mode === :midpoint_cdf
@@ -82,18 +84,20 @@ function _compose_factor_labels(factor_labels::Vector{Vector{Symbol}})
     return labels
 end
 
-function _experts_to_credal_set(dists::AbstractVector,
-                                grid::AbstractVector{<:Real};
-                                state_labels::Union{Nothing,AbstractVector}=nothing,
-                                method::Symbol=:auto,
-                                absorb_tails::Bool=true)
+function _experts_to_credal_set(
+        dists::AbstractVector,
+        grid::AbstractVector{<:Real};
+        state_labels::Union{Nothing, AbstractVector} = nothing,
+        method::Symbol = :auto,
+        absorb_tails::Bool = true
+    )
     isempty(dists) &&
         throw(ArgumentError("dists must contain at least 1 expert distribution"))
     g = _validate_grid(grid)
 
     mode = if method === :auto
         (state_labels !== nothing && length(state_labels) == length(g) - 1) ? :cdf_bins :
-        :midpoint_cdf
+            :midpoint_cdf
     else
         method
     end
@@ -115,11 +119,13 @@ function _experts_to_credal_set(dists::AbstractVector,
     return CredalSet(labels, points)
 end
 
-function _experts_to_credal_set(marginals::NamedTuple,
-                                grids::NamedTuple;
-                                state_labels::Union{Nothing,AbstractVector,NamedTuple}=nothing,
-                                method::Symbol=:auto,
-                                absorb_tails::Bool=true)
+function _experts_to_credal_set(
+        marginals::NamedTuple,
+        grids::NamedTuple;
+        state_labels::Union{Nothing, AbstractVector, NamedTuple} = nothing,
+        method::Symbol = :auto,
+        absorb_tails::Bool = true
+    )
     fkeys = keys(marginals)
     K = length(fkeys)
     K >= 1 || throw(ArgumentError("marginals must contain at least 1 factor"))
@@ -204,13 +210,13 @@ function _experts_to_credal_set(marginals::NamedTuple,
             for idx_k in 1:K
                 modes[idx_k] = chosen_mode
                 n_per_factor[idx_k] = chosen_mode === :cdf_bins ? length(gs[idx_k]) - 1 :
-                                      length(gs[idx_k])
+                    length(gs[idx_k])
             end
         else
             for idx_k in 1:K
                 modes[idx_k] = method
                 n_per_factor[idx_k] = method === :cdf_bins ? length(gs[idx_k]) - 1 :
-                                      length(gs[idx_k])
+                    length(gs[idx_k])
             end
             n_tot = prod(n_per_factor)
             length(state_labels) == n_tot ||
@@ -266,11 +272,13 @@ function _experts_to_credal_set(marginals::NamedTuple,
     return CredalSet(labels, points)
 end
 
-function _experts_to_credal_set(experts::AbstractVector{<:NamedTuple},
-                                grids::NamedTuple;
-                                state_labels::Union{Nothing,AbstractVector,NamedTuple}=nothing,
-                                method::Symbol=:auto,
-                                absorb_tails::Bool=true)
+function _experts_to_credal_set(
+        experts::AbstractVector{<:NamedTuple},
+        grids::NamedTuple;
+        state_labels::Union{Nothing, AbstractVector, NamedTuple} = nothing,
+        method::Symbol = :auto,
+        absorb_tails::Bool = true
+    )
     isempty(experts) &&
         throw(ArgumentError("experts must contain at least 1 expert NamedTuple"))
     fkeys = keys(experts[1])
@@ -285,26 +293,30 @@ function _experts_to_credal_set(experts::AbstractVector{<:NamedTuple},
     return _experts_to_credal_set(marginals, grids; state_labels, method, absorb_tails)
 end
 
-function _elicited_sample_belief(src;
-                                 n_draws::Integer=1000,
-                                 parameter::Union{Symbol,AbstractString}=:theta,
-                                 rng::AbstractRNG=Xoshiro(1))
+function _elicited_sample_belief(
+        src;
+        n_draws::Integer = 1000,
+        parameter::Union{Symbol, AbstractString} = :theta,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     nd = Int(n_draws)
     nd >= 1 || throw(ArgumentError("n_draws must be >= 1, got $n_draws"))
     draws = if src isa ElicitedPrior
-        parameter_draws(src; n_draws=nd, rng)
+        parameter_draws(src; n_draws = nd, rng)
     elseif src isa FittedElicitation
-        parameter_draws(src; n_draws=nd,
-                        parameter=(parameter === :theta ? src.variable : parameter), rng)
-    elseif src isa Union{LinearPool,LogarithmicPool,MedianPool}
-        parameter_draws(src; n_draws=nd, parameter, rng)
+        parameter_draws(
+            src; n_draws = nd,
+            parameter = (parameter === :theta ? src.variable : parameter), rng
+        )
+    elseif src isa Union{LinearPool, LogarithmicPool, MedianPool}
+        parameter_draws(src; n_draws = nd, parameter, rng)
     elseif src isa Distributions.UnivariateDistribution
         vals = Float64[Float64(rand(rng, src)) for _ in 1:nd]
         NamedTuple{(Symbol(parameter),)}((vals,))
     elseif src isa AbstractVector{<:Pair}
-        parameter_draws(ElicitedPrior(src...); n_draws=nd, rng)
+        parameter_draws(ElicitedPrior(src...); n_draws = nd, rng)
     elseif src isa NamedTuple
-        parameter_draws(ElicitedPrior(src); n_draws=nd, rng)
+        parameter_draws(ElicitedPrior(src); n_draws = nd, rng)
     else
         throw(ArgumentError("unsupported source type $(typeof(src)) for elicited_sample_belief"))
     end
@@ -312,7 +324,7 @@ function _elicited_sample_belief(src;
 end
 
 function _extract_mcda_weights(weights)
-    if weights isa Union{AHPResult,AHPGroupResult,MCDAWeightResult}
+    if weights isa Union{AHPResult, AHPGroupResult, MCDAWeightResult}
         return weights.criteria, copy(weights.weights)
     elseif weights isa AbstractVector{<:Real}
         return nothing, Float64[Float64(w) for w in weights]
@@ -321,7 +333,7 @@ function _extract_mcda_weights(weights)
     end
 end
 
-function _elicited_additive_utility(weights, funcs; normalize::Bool=true)
+function _elicited_additive_utility(weights, funcs; normalize::Bool = true)
     crit, w = _extract_mcda_weights(weights)
     isempty(w) && throw(ArgumentError("weights must be non-empty"))
     all(x -> isfinite(x) && x >= 0.0, w) ||
@@ -335,17 +347,21 @@ function _elicited_additive_utility(weights, funcs; normalize::Bool=true)
     util_vec = if funcs isa AbstractDict
         crit === nothing &&
             throw(ArgumentError("Dict/NamedTuple `funcs` requires named weights (AHPResult, AHPGroupResult, or MCDAWeightResult)"))
-        lookup = Dict{Symbol,Any}(Symbol(k) => v for (k, v) in pairs(funcs))
-        Any[haskey(lookup, c) ? lookup[c] :
-            throw(ArgumentError("missing utility function for criterion :$c"))
-            for c in crit]
+        lookup = Dict{Symbol, Any}(Symbol(k) => v for (k, v) in pairs(funcs))
+        Any[
+            haskey(lookup, c) ? lookup[c] :
+                throw(ArgumentError("missing utility function for criterion :$c"))
+                for c in crit
+        ]
     elseif funcs isa NamedTuple
         crit === nothing &&
             throw(ArgumentError("Dict/NamedTuple `funcs` requires named weights (AHPResult, AHPGroupResult, or MCDAWeightResult)"))
-        Any[hasproperty(funcs, c) ? getproperty(funcs, c) :
-            throw(ArgumentError("missing utility function for criterion :$c"))
-            for c in crit]
-    elseif funcs isa Union{Tuple,AbstractVector}
+        Any[
+            hasproperty(funcs, c) ? getproperty(funcs, c) :
+                throw(ArgumentError("missing utility function for criterion :$c"))
+                for c in crit
+        ]
+    elseif funcs isa Union{Tuple, AbstractVector}
         length(funcs) == length(w) ||
             throw(ArgumentError("funcs length ($(length(funcs))) must equal weights length ($(length(w)))"))
         collect(Any, funcs)
@@ -353,13 +369,15 @@ function _elicited_additive_utility(weights, funcs; normalize::Bool=true)
         throw(ArgumentError("funcs must be a Vector, Tuple, Dict, or NamedTuple of attribute utilities"))
     end
 
-    return AdditiveUtility(util_vec; weights=w)
+    return AdditiveUtility(util_vec; weights = w)
 end
 
-function _collapse_mc_node_to_u(node::MCNode, nsu_target::Int, stat::Symbol,
-                                prob::Union{Nothing,Float64},
-                                threshold::Union{Nothing,Float64}, direction::Symbol,
-                                variate::Int, apply_threshold_to_u::Bool)
+function _collapse_mc_node_to_u(
+        node::MCNode, nsu_target::Int, stat::Symbol,
+        prob::Union{Nothing, Float64},
+        threshold::Union{Nothing, Float64}, direction::Symbol,
+        variate::Int, apply_threshold_to_u::Bool
+    )
     (1 <= variate <= nvariates(node)) ||
         throw(ArgumentError("variate must lie in 1:$(nvariates(node)), got $variate"))
     sv = ndvar(node)
@@ -401,13 +419,15 @@ function _collapse_mc_node_to_u(node::MCNode, nsu_target::Int, stat::Symbol,
     return su == nsu_target ? raw_u : fill(raw_u[1], nsu_target)
 end
 
-function _mc_to_sample_belief(model::MCModel;
-                              inputs::Union{Nothing,AbstractVector}=nothing,
-                              stat::Symbol=:mean,
-                              prob::Union{Nothing,Real}=nothing,
-                              threshold::Union{Nothing,Real}=nothing,
-                              direction::Symbol=:gt,
-                              variate::Integer=1)
+function _mc_to_sample_belief(
+        model::MCModel;
+        inputs::Union{Nothing, AbstractVector} = nothing,
+        stat::Symbol = :mean,
+        prob::Union{Nothing, Real} = nothing,
+        threshold::Union{Nothing, Real} = nothing,
+        direction::Symbol = :gt,
+        variate::Integer = 1
+    )
     stat in (:mean, :median, :sd, :var, :min, :max) ||
         throw(ArgumentError("stat must be :mean, :median, :sd, :var, :min, or :max, got :$stat"))
     p_val = if prob === nothing
@@ -438,18 +458,24 @@ function _mc_to_sample_belief(model::MCModel;
     end
     nsu = ndunc(model)
     vi = Int(variate)
-    cols = Tuple(_collapse_mc_node_to_u(model[s], nsu, stat, p_val, t_val, direction, vi,
-                                        false) for s in names)
+    cols = Tuple(
+        _collapse_mc_node_to_u(
+            model[s], nsu, stat, p_val, t_val, direction, vi,
+            false
+        ) for s in names
+    )
     return SampleBelief(NamedTuple{Tuple(names)}(cols))
 end
 
-function _mc_to_sample_belief(node::MCNode;
-                              name::Union{Symbol,AbstractString}=:theta,
-                              stat::Symbol=:mean,
-                              prob::Union{Nothing,Real}=nothing,
-                              threshold::Union{Nothing,Real}=nothing,
-                              direction::Symbol=:gt,
-                              variate::Integer=1)
+function _mc_to_sample_belief(
+        node::MCNode;
+        name::Union{Symbol, AbstractString} = :theta,
+        stat::Symbol = :mean,
+        prob::Union{Nothing, Real} = nothing,
+        threshold::Union{Nothing, Real} = nothing,
+        direction::Symbol = :gt,
+        variate::Integer = 1
+    )
     stat in (:mean, :median, :sd, :var, :min, :max) ||
         throw(ArgumentError("stat must be :mean, :median, :sd, :var, :min, or :max, got :$stat"))
     p_val = if prob === nothing
@@ -467,8 +493,10 @@ function _mc_to_sample_belief(node::MCNode;
         isfinite(tf) || throw(ArgumentError("threshold must be finite, got $threshold"))
         tf
     end
-    col = _collapse_mc_node_to_u(node, ndunc(node), stat, p_val, t_val, direction,
-                                 Int(variate), true)
+    col = _collapse_mc_node_to_u(
+        node, ndunc(node), stat, p_val, t_val, direction,
+        Int(variate), true
+    )
     return SampleBelief(NamedTuple{(Symbol(name),)}((col,)))
 end
 

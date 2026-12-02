@@ -59,7 +59,7 @@ Provides:
 module ExpertElicitation
 
 using Distributions: Distributions, Beta, Chisq, Exponential, Gamma, LocationScale,
-                     LogNormal, Normal, TDist, TriangularDist
+    LogNormal, Normal, TDist, TriangularDist
 using EcologicalInterfaces: EcologicalInterfaces, draw_weights, parameter_draws
 using JSON: JSON
 using LinearAlgebra: SymTridiagonal, Symmetric, cholesky, dot, eigen, issuccess
@@ -72,11 +72,11 @@ using Tables: Tables
 
 # Exceptions
 export ElicitationError, QuantileOrderError, AHPConsistencyError, ElicitationFitError,
-       MissingElicitationExtensionError
+    MissingElicitationExtensionError
 
 # First-class three-point, bounded, empirical & quantile-parameterised elicitation distributions
 export PERT, ModifiedPERT, Metalog, BoundedKumaraswamy, Trapezoidal, BoundedLogitNormal,
-       SplitNormal, EmpiricalContinuous, EmpiricalDiscrete
+    SplitNormal, EmpiricalContinuous, EmpiricalDiscrete
 export fit_pert_quantiles, is_feasible_metalog, fit_metalog, fit_split_normal
 
 # Two-dimensional (second-order) Monte Carlo (CRAN mc2d)
@@ -87,29 +87,29 @@ export mc_summary, mc_ecdf_envelope, mc_prob, tornado_variability, tornado_uncer
 
 # Individual distribution fitting & IDEA four-step protocol
 export QuantileJudgement, RouletteJudgement, FittedElicitation, IDEAEstimate,
-       RescaledIDEAEstimate, IDEASummary
+    RescaledIDEAEstimate, IDEASummary
 export roulette_to_quantiles, fit_elicited_distribution, fit_beta_pert,
-       idea_four_step_rescale, idea_aggregate
+    idea_four_step_rescale, idea_aggregate
 
 # IDEA / SHELF workshop collection, facilitator feedback, calibration scoring & I/O
 export ElicitationQuestion, ExpertProfile, ElicitationWorkshop, WorkshopFeedbackReport,
-       ExpertIDEAScore, IDEATargetComparison, IDEAScorecard
+    ExpertIDEAScore, IDEATargetComparison, IDEAScorecard
 export record_response!, workshop_responses, write_idea_template_csv,
-       read_idea_responses_csv, import_idea_csv!, write_idea_responses_csv,
-       write_workshop_json, read_workshop_json, idea_estimates_from_table,
-       facilitator_feedback_report, render_feedback_markdown, score_idea_panel
+    read_idea_responses_csv, import_idea_csv!, write_idea_responses_csv,
+    write_workshop_json, read_workshop_json, idea_estimates_from_table,
+    facilitator_feedback_report, render_feedback_markdown, score_idea_panel
 
 # Cooke's Classical Model
 export SeedQuestion, TargetQuestion, ExpertAssessment, CookeAlphaTrace, CookeResult,
-       CookeCrossValidation
+    CookeCrossValidation
 export cooke_calibration_score, cooke_information_score, cooke_classical_model,
-       cooke_cross_validate
+    cooke_cross_validate
 
 # Opinion pooling, Bayesian updating & inter-expert disagreement
 export LinearPool, LogarithmicPool, MedianPool, PosteriorDistribution,
-       ExpertDisagreementMatrix
+    ExpertDisagreementMatrix
 export pool_experts, variance_decomposition, bayesian_update, distribution_divergence,
-       expert_disagreement_matrix
+    expert_disagreement_matrix
 
 # Structured CPT elicitation
 export ElicitedCPT
@@ -117,14 +117,14 @@ export cain_cpt, noisy_or_cpt, noisy_max_cpt, ranked_node_cpt
 
 # MCDA weight elicitation & protocol card
 export SAATY_RI, ALONSO_LAMATA_RI, AHPResult, AHPGroupResult, MCDAWeightResult,
-       ElicitationProtocolCard
+    ElicitationProtocolCard
 export ahp_weights, ahp_group_weights, swing_weights, smart_weights
 
 # Ecosystem adapters & weak-dependency extension stubs
 export ElicitedPrior
 export experts_to_credal_set, elicited_sample_belief, elicited_additive_utility,
-       mc_to_sample_belief, elicited_cpt_to_factor, bind_elicited_cpt,
-       check_bn_cpt_compatibility, elicitation_coarsening_bound
+    mc_to_sample_belief, elicited_cpt_to_factor, bind_elicited_cpt,
+    check_bn_cpt_compatibility, elicitation_coarsening_bound
 
 include("errors.jl")
 include("fitting.jl")

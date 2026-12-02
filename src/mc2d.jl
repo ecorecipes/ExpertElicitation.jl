@@ -24,11 +24,11 @@ Node `type` is one of `:zero`, `:V`, `:U`, or `:VU`. Construct nodes with [`mc_d
 [`mc_stoc`](@ref), [`mc_probtree`](@ref), [`mc_apply`](@ref), or standard arithmetic
 operators (`+`, `-`, `*`, `/`, `^`, `min`, `max`, `log`, `exp`, `sqrt`, `abs`, `clamp`).
 """
-struct MCNode{T<:Real}
-    data::Array{T,3}
+struct MCNode{T <: Real}
+    data::Array{T, 3}
     type::Symbol
 
-    function MCNode{T}(data::AbstractArray{<:Real,3}, type::Symbol) where {T<:Real}
+    function MCNode{T}(data::AbstractArray{<:Real, 3}, type::Symbol) where {T <: Real}
         type in _VALID_MC_TYPES ||
             throw(ArgumentError("MCNode type must be one of $_VALID_MC_TYPES, got :$type"))
         nsv, nsu, nv = size(data)
@@ -41,7 +41,7 @@ struct MCNode{T<:Real}
         elseif type === :U && nsv != 1
             throw(ArgumentError(":U MCNode must have nsv == 1, got ($nsv, $nsu, $nv)"))
         end
-        arr = Array{T,3}(undef, nsv, nsu, nv)
+        arr = Array{T, 3}(undef, nsv, nsu, nv)
         @inbounds for i in eachindex(arr)
             arr[i] = T(data[i])
         end
@@ -49,7 +49,7 @@ struct MCNode{T<:Real}
     end
 end
 
-function MCNode(data::AbstractArray{T,3}, type::Symbol) where {T<:Real}
+function MCNode(data::AbstractArray{T, 3}, type::Symbol) where {T <: Real}
     return MCNode{T}(data, type)
 end
 
@@ -100,8 +100,16 @@ Base.getindex(n::MCNode, I...) = getindex(n.data, I...)
 Base.:(==)(a::MCNode, b::MCNode) = (a.type === b.type && a.data == b.data)
 
 function _combine_mc_types(types::AbstractVector{Symbol})
-    has_v = any(t -> t === :V || t === :VU, types)
-    has_u = any(t -> t === :U || t === :VU, types)
+    has_v = false
+    has_u = false
+    for t in types
+        if t === :V || t === :VU
+            has_v = true
+        end
+        if t === :U || t === :VU
+            has_u = true
+        end
+    end
     if has_v && has_u
         return :VU
     elseif has_v
@@ -163,11 +171,13 @@ end
 Construct a deterministic or empirically supplied [`MCNode`](@ref) of type `:zero`, `:V`,
 `:U`, or `:VU` from a scalar, vector, matrix, or 3D array (matching CRAN `mc2d::mcdata`).
 """
-function mc_data(val::Real;
-                 type::Symbol=:zero,
-                 nsv::Integer=1,
-                 nsu::Integer=1,
-                 nvariates::Integer=1)
+function mc_data(
+        val::Real;
+        type::Symbol = :zero,
+        nsv::Integer = 1,
+        nsu::Integer = 1,
+        nvariates::Integer = 1
+    )
     type in _VALID_MC_TYPES ||
         throw(ArgumentError("type must be one of $_VALID_MC_TYPES, got :$type"))
     sv = (type === :zero || type === :U) ? 1 : Int(nsv)
@@ -178,11 +188,13 @@ function mc_data(val::Real;
     return MCNode(fill(val, sv, su, nv), type)
 end
 
-function mc_data(val::AbstractVector{<:Real};
-                 type::Symbol=:zero,
-                 nsv::Integer=1,
-                 nsu::Integer=1,
-                 nvariates::Integer=1)
+function mc_data(
+        val::AbstractVector{<:Real};
+        type::Symbol = :zero,
+        nsv::Integer = 1,
+        nsu::Integer = 1,
+        nvariates::Integer = 1
+    )
     type in _VALID_MC_TYPES ||
         throw(ArgumentError("type must be one of $_VALID_MC_TYPES, got :$type"))
     isempty(val) && throw(ArgumentError("val must be non-empty"))
@@ -210,11 +222,13 @@ function mc_data(val::AbstractVector{<:Real};
     end
 end
 
-function mc_data(val::AbstractMatrix{<:Real};
-                 type::Symbol=:VU,
-                 nsv::Integer=1,
-                 nsu::Integer=1,
-                 nvariates::Integer=1)
+function mc_data(
+        val::AbstractMatrix{<:Real};
+        type::Symbol = :VU,
+        nsv::Integer = 1,
+        nsu::Integer = 1,
+        nvariates::Integer = 1
+    )
     type in _VALID_MC_TYPES ||
         throw(ArgumentError("type must be one of $_VALID_MC_TYPES, got :$type"))
     r, c = size(val)
@@ -231,34 +245,40 @@ function mc_data(val::AbstractMatrix{<:Real};
     end
 end
 
-function mc_data(val::AbstractArray{<:Real,3};
-                 type::Symbol=:VU,
-                 nsv::Integer=1,
-                 nsu::Integer=1,
-                 nvariates::Integer=1)
+function mc_data(
+        val::AbstractArray{<:Real, 3};
+        type::Symbol = :VU,
+        nsv::Integer = 1,
+        nsu::Integer = 1,
+        nvariates::Integer = 1
+    )
     return MCNode(copy(val), type)
 end
 
-function _draw_from_dist_u(d::Distributions.UnivariateDistribution, u::Float64,
-                           rtrunc::Bool, linf::Float64, lsup::Float64)
+function _draw_from_dist_u(
+        d::Distributions.UnivariateDistribution, u::Float64,
+        rtrunc::Bool, linf::Float64, lsup::Float64
+    )
     if !rtrunc
-        return Float64(Distributions.quantile(d, clamp(u, 1e-15, 1.0 - 1e-15)))
+        return Float64(Distributions.quantile(d, clamp(u, 1.0e-15, 1.0 - 1.0e-15)))
     end
     linf < lsup ||
         throw(ArgumentError("truncation bounds must satisfy linf < lsup, got [$linf, $lsup]"))
     p_lo = if !isfinite(linf)
         0.0
     elseif d isa Distributions.DiscreteUnivariateDistribution
-        clamp(Float64(Distributions.cdf(d, linf)) - Float64(Distributions.pdf(d, linf)),
-              0.0, 1.0)
+        clamp(
+            Float64(Distributions.cdf(d, linf)) - Float64(Distributions.pdf(d, linf)),
+            0.0, 1.0
+        )
     else
         clamp(Float64(Distributions.cdf(d, linf)), 0.0, 1.0)
     end
     p_hi = !isfinite(lsup) ? 1.0 : clamp(Float64(Distributions.cdf(d, lsup)), 0.0, 1.0)
     p_hi > p_lo ||
         throw(ArgumentError("truncation interval [$linf, $lsup] has zero probability mass under $d"))
-    p = p_lo + clamp(u, 1e-15, 1.0 - 1e-15) * (p_hi - p_lo)
-    val = Float64(Distributions.quantile(d, clamp(p, 1e-15, 1.0 - 1e-15)))
+    p = p_lo + clamp(u, 1.0e-15, 1.0 - 1.0e-15) * (p_hi - p_lo)
+    val = Float64(Distributions.quantile(d, clamp(p, 1.0e-15, 1.0 - 1.0e-15)))
     return clamp(val, linf, lsup)
 end
 
@@ -266,16 +286,18 @@ function _lhs_uniforms(rng::AbstractRNG, n::Int)
     perm = randperm(rng, n)
     out = Vector{Float64}(undef, n)
     @inbounds for i in 1:n
-        out[i] = (perm[i] - 1.0 + clamp(rand(rng), 1e-12, 1.0 - 1e-12)) / n
+        out[i] = (perm[i] - 1.0 + clamp(rand(rng), 1.0e-12, 1.0 - 1.0e-12)) / n
     end
     return out
 end
 
-function _fill_slice_from_dist!(out::Array{Float64,3},
-                                d::Distributions.UnivariateDistribution,
-                                type::Symbol, j::Int, k::Int, nsv::Int, nsu::Int,
-                                lhs::Bool, rtrunc::Bool, linf::Float64, lsup::Float64,
-                                rng::AbstractRNG)
+function _fill_slice_from_dist!(
+        out::Array{Float64, 3},
+        d::Distributions.UnivariateDistribution,
+        type::Symbol, j::Int, k::Int, nsv::Int, nsu::Int,
+        lhs::Bool, rtrunc::Bool, linf::Float64, lsup::Float64,
+        rng::AbstractRNG
+    )
     if type === :V || type === :VU
         if lhs
             us = _lhs_uniforms(rng, nsv)
@@ -309,7 +331,7 @@ function _fill_slice_from_dist!(out::Array{Float64,3},
     else
         # :zero
         out[1, 1, k] = rtrunc ? _draw_from_dist_u(d, rand(rng), true, linf, lsup) :
-                       Float64(rand(rng, d))
+            Float64(rand(rng, d))
     end
     return nothing
 end
@@ -339,17 +361,19 @@ Options:
 - `rtrunc = true, linf = ..., lsup = ...`: exact inverse-CDF truncation to `[linf, lsup]`.
 - `rng`: deterministic random number generator (default `Xoshiro(1)`).
 """
-function mc_stoc(dist_or_ctor,
-                 type::Symbol=:V,
-                 args...;
-                 nsv::Union{Nothing,Integer}=nothing,
-                 nsu::Union{Nothing,Integer}=nothing,
-                 nvariates::Union{Nothing,Integer}=nothing,
-                 lhs::Bool=false,
-                 rtrunc::Bool=false,
-                 linf::Real=-Inf,
-                 lsup::Real=Inf,
-                 rng::AbstractRNG=Xoshiro(1))
+function mc_stoc(
+        dist_or_ctor,
+        type::Symbol = :V,
+        args...;
+        nsv::Union{Nothing, Integer} = nothing,
+        nsu::Union{Nothing, Integer} = nothing,
+        nvariates::Union{Nothing, Integer} = nothing,
+        lhs::Bool = false,
+        rtrunc::Bool = false,
+        linf::Real = -Inf,
+        lsup::Real = Inf,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     type in _VALID_MC_TYPES ||
         throw(ArgumentError("type must be one of $_VALID_MC_TYPES, got :$type"))
     lo_t = Float64(linf)
@@ -360,7 +384,7 @@ function mc_stoc(dist_or_ctor,
 
     # Form 1: direct distribution or FittedElicitation instance
     if dist_or_ctor isa Distributions.UnivariateDistribution ||
-       dist_or_ctor isa FittedElicitation
+            dist_or_ctor isa FittedElicitation
         isempty(args) ||
             throw(ArgumentError("extra parameter args are only allowed when passing a distribution constructor, not an instance $(typeof(dist_or_ctor))"))
         d = _unwrap_dist(dist_or_ctor)
@@ -369,16 +393,20 @@ function mc_stoc(dist_or_ctor,
         nv = nvariates === nothing ? 1 : Int(nvariates)
         (sv >= 1 && su >= 1 && nv >= 1) ||
             throw(ArgumentError("nsv, nsu, and nvariates must be >= 1"))
-        out = Array{Float64,3}(undef, sv, su, nv)
+        out = Array{Float64, 3}(undef, sv, su, nv)
         if type === :VU
             for k in 1:nv, j in 1:su
-                _fill_slice_from_dist!(out, d, :VU, j, k, sv, su, lhs, rtrunc, lo_t, hi_t,
-                                       rng)
+                _fill_slice_from_dist!(
+                    out, d, :VU, j, k, sv, su, lhs, rtrunc, lo_t, hi_t,
+                    rng
+                )
             end
         else
             for k in 1:nv
-                _fill_slice_from_dist!(out, d, type, 1, k, sv, su, lhs, rtrunc, lo_t, hi_t,
-                                       rng)
+                _fill_slice_from_dist!(
+                    out, d, type, 1, k, sv, su, lhs, rtrunc, lo_t, hi_t,
+                    rng
+                )
             end
         end
         return MCNode{Float64}(out, type)
@@ -433,14 +461,16 @@ function mc_stoc(dist_or_ctor,
     (sv >= 1 && su >= 1 && nv >= 1) ||
         throw(ArgumentError("nsv, nsu, and nvariates must be >= 1"))
 
-    out = Array{Float64,3}(undef, sv, su, nv)
+    out = Array{Float64, 3}(undef, sv, su, nv)
     # Fast path: parameters do not vary along the sampling axis
     if (type === :VU || type === :V) && arg_sv == 1
         for k in 1:nv, j in 1:su
             p_tuple = ntuple(m -> _mc_elem(args[m], 1, j, k), length(args))
             d_jk = _unwrap_dist(dist_or_ctor(p_tuple...))
-            _fill_slice_from_dist!(out, d_jk, type, j, k, sv, su, lhs, rtrunc, lo_t, hi_t,
-                                   rng)
+            _fill_slice_from_dist!(
+                out, d_jk, type, j, k, sv, su, lhs, rtrunc, lo_t, hi_t,
+                rng
+            )
         end
         return MCNode{Float64}(out, type)
     elseif type === :U && arg_su == 1
@@ -497,12 +527,14 @@ Hierarchical probability-tree / mixture node selecting among `branches` with non
 Each `(v, u, variate)` cell normalises the branch weights at that cell and draws a branch
 index according to those probabilities.
 """
-function mc_probtree(weights::AbstractVector,
-                     branches::AbstractVector;
-                     type::Union{Nothing,Symbol}=nothing,
-                     nsv::Union{Nothing,Integer}=nothing,
-                     nsu::Union{Nothing,Integer}=nothing,
-                     rng::AbstractRNG=Xoshiro(1))
+function mc_probtree(
+        weights::AbstractVector,
+        branches::AbstractVector;
+        type::Union{Nothing, Symbol} = nothing,
+        nsv::Union{Nothing, Integer} = nothing,
+        nsu::Union{Nothing, Integer} = nothing,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     nb = length(branches)
     nb >= 1 || throw(ArgumentError("mc_probtree requires at least 1 branch"))
     length(weights) == nb ||
@@ -517,7 +549,7 @@ function mc_probtree(weights::AbstractVector,
     end
 
     inferred_type, inf_sv, inf_su, inf_nv = isempty(all_nodes) ? (:zero, 1, 1, 1) :
-                                            _promote_mc_shapes(all_nodes)
+        _promote_mc_shapes(all_nodes)
     out_type = type === nothing ? inferred_type : type
     out_type in _VALID_MC_TYPES ||
         throw(ArgumentError("type must be one of $_VALID_MC_TYPES, got :$out_type"))
@@ -548,7 +580,7 @@ function mc_probtree(weights::AbstractVector,
         inf_su
     end
 
-    out = Array{Float64,3}(undef, sv, su, inf_nv)
+    out = Array{Float64, 3}(undef, sv, su, inf_nv)
     w_buf = Vector{Float64}(undef, nb)
     for k in 1:inf_nv, j in 1:su, i in 1:sv
         w_sum = 0.0
@@ -591,7 +623,7 @@ function mc_apply(f, args...)
     nargs = length(args)
     v1 = f(ntuple(m -> _mc_elem(args[m], 1, 1, 1), nargs)...)
     T = typeof(v1)
-    out = Array{T,3}(undef, nsv, nsu, nv)
+    out = Array{T, 3}(undef, nsv, nsu, nv)
     @inbounds for k in 1:nv, j in 1:nsu, i in 1:nsv
         out[i, j, k] = f(ntuple(m -> _mc_elem(args[m], i, j, k), nargs)...)
     end
@@ -612,17 +644,21 @@ for uop in (:-, :log, :exp, :sqrt, :abs)
 end
 
 function Base.clamp(a::MCNode, lo::Real, hi::Real)
-    return mc_apply(let lo = lo, hi = hi
-                        x -> clamp(x, lo, hi)
-                    end, a)
+    return mc_apply(
+        let lo = lo, hi = hi
+            x -> clamp(x, lo, hi)
+        end, a
+    )
 end
 
 # ==============================================================================
 # 3. Iman & Conover (1982) Rank Correlation (cor_nodes / mc2d::cornode)
 # ==============================================================================
 
-function _iman_conover_reorder!(cols::Matrix{Float64}, P::AbstractMatrix{Float64},
-                                rng::AbstractRNG)
+function _iman_conover_reorder!(
+        cols::Matrix{Float64}, P::AbstractMatrix{Float64},
+        rng::AbstractRNG
+    )
     # cols has shape (N, k); reorders each column in place preserving exact marginals
     N, k = size(cols)
     scores = Float64[Float64(Distributions.quantile(Normal(), i / (N + 1.0))) for i in 1:N]
@@ -635,7 +671,7 @@ function _iman_conover_reorder!(cols::Matrix{Float64}, P::AbstractMatrix{Float64
     end
     # Exact sample correlation whitening: M* = M * (Q^{-1})' * P' has exact cor(M*) == P*P'
     T_cov = (M' * M) ./ N
-    sds = Float64[sqrt(max(T_cov[j, j], 1e-15)) for j in 1:k]
+    sds = Float64[sqrt(max(T_cov[j, j], 1.0e-15)) for j in 1:k]
     T_cor = Matrix{Float64}(undef, k, k)
     for a in 1:k, b in 1:k
         T_cor[a, b] = T_cov[a, b] / (sds[a] * sds[b])
@@ -672,10 +708,12 @@ Iman & Conover (1982) normal-scores Cholesky reordering (matching CRAN `mc2d::co
 - All input nodes must share the same `mc_type` (`:V`, `:U`, or `:VU`) and dimensions; for
   `:VU` nodes, reordering is applied independently within each uncertainty replicate.
 """
-function cor_nodes(nodes::MCNode...;
-                   target::Union{Real,AbstractMatrix{<:Real}},
-                   method::Symbol=:spearman,
-                   rng::AbstractRNG=Xoshiro(1))
+function cor_nodes(
+        nodes::MCNode...;
+        target::Union{Real, AbstractMatrix{<:Real}},
+        method::Symbol = :spearman,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     k = length(nodes)
     k >= 2 || throw(ArgumentError("cor_nodes requires at least 2 MCNodes, got $k"))
     method in (:spearman, :pearson) ||
@@ -704,10 +742,10 @@ function cor_nodes(nodes::MCNode...;
         Cm = Matrix{Float64}(target)
         all(isfinite, Cm) ||
             throw(ArgumentError("target correlation matrix must be finite"))
-        isapprox(Cm, Cm'; atol=1e-10) ||
+        isapprox(Cm, Cm'; atol = 1.0e-10) ||
             throw(ArgumentError("target correlation matrix must be symmetric"))
         for i in 1:k
-            isapprox(Cm[i, i], 1.0; atol=1e-10) ||
+            isapprox(Cm[i, i], 1.0; atol = 1.0e-10) ||
                 throw(ArgumentError("target correlation matrix diagonal entries must equal 1"))
             Cm[i, i] = 1.0
         end
@@ -722,9 +760,9 @@ function cor_nodes(nodes::MCNode...;
             end
         end
     end
-    F = cholesky(Symmetric(R); check=false)
+    F = cholesky(Symmetric(R); check = false)
     if !issuccess(F)
-        F = cholesky(Symmetric(C); check=false)
+        F = cholesky(Symmetric(C); check = false)
         issuccess(F) ||
             throw(ArgumentError("target correlation matrix must be positive definite"))
     end
@@ -861,7 +899,7 @@ function _validate_lim(lim)
 end
 
 function _prob_stat_name(p::Float64)
-    pct = round(100.0 * p; digits=4)
+    pct = round(100.0 * p; digits = 4)
     s = isinteger(pct) ? string(Int(pct)) : replace(string(pct), "." => "_")
     return Symbol("q", s)
 end
@@ -883,7 +921,7 @@ struct MCSummary
     nsu::Int
     nvariates::Int
     probs::Vector{Float64}
-    lim::Tuple{Float64,Float64}
+    lim::Tuple{Float64, Float64}
     stat_names::Vector{Symbol}
     median::Vector{Float64}
     mean::Vector{Float64}
@@ -901,11 +939,13 @@ Summarise variability moments (`mean`, `sd`) and variability quantiles `probs` a
 epistemic uncertainty replicates with `median`, `mean`, and `lim` credible bounds (matching
 CRAN `mc2d::summary.mc`). Handles `:VU`, `:V`, `:U`, and `:zero` nodes cleanly.
 """
-function mc_summary(node::MCNode;
-                    probs::AbstractVector{<:Real}=[0.025, 0.25, 0.5, 0.75, 0.975],
-                    lim::AbstractVector{<:Real}=[0.025, 0.975],
-                    name::Union{Symbol,AbstractString}=:node,
-                    variate::Integer=1)
+function mc_summary(
+        node::MCNode;
+        probs::AbstractVector{<:Real} = [0.025, 0.25, 0.5, 0.75, 0.975],
+        lim::AbstractVector{<:Real} = [0.025, 0.975],
+        name::Union{Symbol, AbstractString} = :node,
+        variate::Integer = 1
+    )
     ps = Float64[Float64(p) for p in probs]
     all(p -> isfinite(p) && 0.0 <= p <= 1.0, ps) ||
         throw(ArgumentError("probs must lie in [0, 1]"))
@@ -947,16 +987,22 @@ function mc_summary(node::MCNode;
             hi_v[s] = Float64(Statistics.quantile(row, lim_t[2]))
         end
     end
-    return MCSummary(Symbol(name), node.type, nsv, nsu, nv, ps, lim_t, stat_names, med_v,
-                     mean_v, lo_v, hi_v)
+    return MCSummary(
+        Symbol(name), node.type, nsv, nsu, nv, ps, lim_t, stat_names, med_v,
+        mean_v, lo_v, hi_v
+    )
 end
 
-function mc_summary(model::MCModel;
-                    probs::AbstractVector{<:Real}=[0.025, 0.25, 0.5, 0.75, 0.975],
-                    lim::AbstractVector{<:Real}=[0.025, 0.975],
-                    variate::Integer=1)
-    return MCSummary[mc_summary(model.nodes[i]; probs, lim, name=model.names[i], variate)
-                     for i in eachindex(model.names)]
+function mc_summary(
+        model::MCModel;
+        probs::AbstractVector{<:Real} = [0.025, 0.25, 0.5, 0.75, 0.975],
+        lim::AbstractVector{<:Real} = [0.025, 0.975],
+        variate::Integer = 1
+    )
+    return MCSummary[
+        mc_summary(model.nodes[i]; probs, lim, name = model.names[i], variate)
+            for i in eachindex(model.names)
+    ]
 end
 
 """
@@ -967,10 +1013,12 @@ Compute the two-dimensional Monte Carlo ECDF quantile envelope `(; probs, median
 lower, upper)` across epistemic uncertainty replicates at cumulative probability levels
 `probs` (the canonical 2D-MC "spaghetti / confidence band" CDF plot data).
 """
-function mc_ecdf_envelope(node::MCNode;
-                          probs::AbstractVector{<:Real}=range(0.01, 0.99; length=99),
-                          lim::AbstractVector{<:Real}=[0.025, 0.975],
-                          variate::Integer=1)
+function mc_ecdf_envelope(
+        node::MCNode;
+        probs::AbstractVector{<:Real} = range(0.01, 0.99; length = 99),
+        lim::AbstractVector{<:Real} = [0.025, 0.975],
+        variate::Integer = 1
+    )
     ps = Float64[Float64(p) for p in probs]
     isempty(ps) && throw(ArgumentError("probs must be non-empty"))
     all(p -> isfinite(p) && 0.0 <= p <= 1.0, ps) ||
@@ -990,7 +1038,7 @@ function mc_ecdf_envelope(node::MCNode;
         else
             sort!(col)
             for (pi, p) in enumerate(ps)
-                q_mat[pi, u] = Float64(Statistics.quantile(col, p; sorted=true))
+                q_mat[pi, u] = Float64(Statistics.quantile(col, p; sorted = true))
             end
         end
     end
@@ -1013,7 +1061,7 @@ function mc_ecdf_envelope(node::MCNode;
             hi_v[pi] = Float64(Statistics.quantile(row, lim_t[2]))
         end
     end
-    return (; probs=ps, median=med_v, mean=mean_v, lower=lo_v, upper=hi_v)
+    return (; probs = ps, median = med_v, mean = mean_v, lower = lo_v, upper = hi_v)
 end
 
 """
@@ -1026,10 +1074,12 @@ distribution across `1:ndunc(node)`:
 
 Returns `(; threshold, direction, mean, median, lower, upper, draws)`.
 """
-function mc_prob(node::MCNode, threshold::Real;
-                 direction::Symbol=:gt,
-                 lim::AbstractVector{<:Real}=[0.025, 0.975],
-                 variate::Integer=1)
+function mc_prob(
+        node::MCNode, threshold::Real;
+        direction::Symbol = :gt,
+        lim::AbstractVector{<:Real} = [0.025, 0.975],
+        variate::Integer = 1
+    )
     direction in (:gt, :ge, :lt, :le) ||
         throw(ArgumentError("direction must be :gt, :ge, :lt, or :le, got :$direction"))
     lim_t = _validate_lim(lim)
@@ -1060,8 +1110,10 @@ function mc_prob(node::MCNode, threshold::Real;
     end
     lo = nsu == 1 ? draws[1] : Float64(Statistics.quantile(draws, lim_t[1]))
     hi = nsu == 1 ? draws[1] : Float64(Statistics.quantile(draws, lim_t[2]))
-    return (; threshold=thr, direction=direction, mean=mean(draws), median=median(draws),
-            lower=lo, upper=hi, draws=draws)
+    return (;
+        threshold = thr, direction = direction, mean = mean(draws), median = median(draws),
+        lower = lo, upper = hi, draws = draws,
+    )
 end
 
 # ==============================================================================
@@ -1163,7 +1215,7 @@ bounds `(lower, upper)` across `1:ndunc`. Implements `Tables.jl` row access.
 struct TornadoResult
     output::Symbol
     method::Symbol
-    lim::Tuple{Float64,Float64}
+    lim::Tuple{Float64, Float64}
     inputs::Vector{Symbol}
     median::Vector{Float64}
     mean::Vector{Float64}
@@ -1181,11 +1233,13 @@ Compute Spearman, Kendall, or Pearson correlations between each variability-bear
 epistemic uncertainty replicates (`U`) with `median`, `mean`, and `lim` credible bounds
 (matching CRAN `mc2d::tornado`). Inputs are sorted descending by `abs(median)`.
 """
-function tornado_variability(model::MCModel,
-                             output::Symbol;
-                             inputs::Union{Nothing,AbstractVector{Symbol}}=nothing,
-                             method::Symbol=:spearman,
-                             lim::AbstractVector{<:Real}=[0.025, 0.975])
+function tornado_variability(
+        model::MCModel,
+        output::Symbol;
+        inputs::Union{Nothing, AbstractVector{Symbol}} = nothing,
+        method::Symbol = :spearman,
+        lim::AbstractVector{<:Real} = [0.025, 0.975]
+    )
     method in (:spearman, :kendall, :pearson) ||
         throw(ArgumentError("method must be :spearman, :kendall, or :pearson, got :$method"))
     lim_t = _validate_lim(lim)
@@ -1195,9 +1249,11 @@ function tornado_variability(model::MCModel,
         throw(ArgumentError("output :$output must be a :V or :VU node with ndvar >= 3"))
 
     cand_inputs = if inputs === nothing
-        Symbol[n
-               for n in model.names
-               if n !== output && (model[n].type === :V || model[n].type === :VU)]
+        Symbol[
+            n
+                for n in model.names
+                if n !== output && (model[n].type === :V || model[n].type === :VU)
+        ]
     else
         for s in inputs
             haskey(model, s) || throw(KeyError(s))
@@ -1241,9 +1297,11 @@ function tornado_variability(model::MCModel,
         hi_v[ii] = nsu == 1 ? row[1] : Float64(Statistics.quantile(row, lim_t[2]))
     end
 
-    ord = sortperm(abs.(med_v); rev=true)
-    return TornadoResult(output, method, lim_t, cand_inputs[ord], med_v[ord], mean_v[ord],
-                         lo_v[ord], hi_v[ord], corr_mat[ord, :])
+    ord = sortperm(abs.(med_v); rev = true)
+    return TornadoResult(
+        output, method, lim_t, cand_inputs[ord], med_v[ord], mean_v[ord],
+        lo_v[ord], hi_v[ord], corr_mat[ord, :]
+    )
 end
 
 """
@@ -1275,12 +1333,14 @@ variability quantiles `probs`) of `output`, matching CRAN `mc2d::tornadounc`.
 Inputs are sorted descending by maximum absolute correlation across the requested output
 statistics, identifying which epistemic parameters most warrant further data collection.
 """
-function tornado_uncertainty(model::MCModel,
-                             output::Symbol;
-                             inputs::Union{Nothing,AbstractVector{Symbol}}=nothing,
-                             probs::AbstractVector{<:Real}=[0.5, 0.95],
-                             include_mean::Bool=true,
-                             method::Symbol=:spearman)
+function tornado_uncertainty(
+        model::MCModel,
+        output::Symbol;
+        inputs::Union{Nothing, AbstractVector{Symbol}} = nothing,
+        probs::AbstractVector{<:Real} = [0.5, 0.95],
+        include_mean::Bool = true,
+        method::Symbol = :spearman
+    )
     method in (:spearman, :kendall, :pearson) ||
         throw(ArgumentError("method must be :spearman, :kendall, or :pearson, got :$method"))
     ps = Float64[Float64(p) for p in probs]
@@ -1294,9 +1354,11 @@ function tornado_uncertainty(model::MCModel,
         throw(ArgumentError("output :$output must be a :U or :VU node with ndunc >= 3"))
 
     cand_inputs = if inputs === nothing
-        Symbol[n
-               for n in model.names
-               if n !== output && (model[n].type === :U || model[n].type === :VU)]
+        Symbol[
+            n
+                for n in model.names
+                if n !== output && (model[n].type === :U || model[n].type === :VU)
+        ]
     else
         for s in inputs
             haskey(model, s) || throw(KeyError(s))
@@ -1328,7 +1390,7 @@ function tornado_uncertainty(model::MCModel,
             sort!(col)
             for p in ps
                 s_idx += 1
-                out_stats[u, s_idx] = Float64(Statistics.quantile(col, p; sorted=true))
+                out_stats[u, s_idx] = Float64(Statistics.quantile(col, p; sorted = true))
             end
         else
             for _ in ps
@@ -1362,20 +1424,28 @@ function tornado_uncertainty(model::MCModel,
                     sort!(col)
                     for p in ps
                         s_idx += 1
-                        inp_stats[u, s_idx] = Float64(Statistics.quantile(col, p;
-                                                                          sorted=true))
+                        inp_stats[u, s_idx] = Float64(
+                            Statistics.quantile(
+                                col, p;
+                                sorted = true
+                            )
+                        )
                     end
                 end
             end
             for s in 1:n_stats
-                corr_mat[ii, s] = _cor_pair(vec(inp_stats[:, s]), vec(out_stats[:, s]),
-                                            method)
+                corr_mat[ii, s] = _cor_pair(
+                    vec(inp_stats[:, s]), vec(out_stats[:, s]),
+                    method
+                )
             end
         end
     end
 
     strength = Float64[maximum(abs, @view corr_mat[ii, :]) for ii in 1:ni]
-    ord = sortperm(strength; rev=true)
-    return TornadoUncertaintyResult(output, method, cand_inputs[ord], stat_names, ps,
-                                    include_mean, corr_mat[ord, :])
+    ord = sortperm(strength; rev = true)
+    return TornadoUncertaintyResult(
+        output, method, cand_inputs[ord], stat_names, ps,
+        include_mean, corr_mat[ord, :]
+    )
 end
