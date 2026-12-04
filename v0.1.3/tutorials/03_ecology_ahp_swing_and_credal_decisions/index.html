@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>AHP, Swing, and SMARTER conservation weights with credal decision analysis and coarsening certificates · ExpertElicitation.jl</title><meta name="title" content="AHP, Swing, and SMARTER conservation weights with credal decision analysis and coarsening certificates · ExpertElicitation.jl"/><meta property="og:title" content="AHP, Swing, and SMARTER conservation weights with credal decision analysis and coarsening certificates · ExpertElicitation.jl"/><meta property="twitter:title" content="AHP, Swing, and SMARTER conservation weights with credal decision analysis and coarsening certificates · ExpertElicitation.jl"/><meta name="description" content="Documentation for ExpertElicitation.jl."/><meta property="og:description" content="Documentation for ExpertElicitation.jl."/><meta property="twitter:description" content="Documentation for ExpertElicitation.jl."/><meta property="og:url" content="https://ecorecipes.github.io/ExpertElicitation.jl/tutorials/03_ecology_ahp_swing_and_credal_decisions/"/><meta property="twitter:url" content="https://ecorecipes.github.io/ExpertElicitation.jl/tutorials/03_ecology_ahp_swing_and_credal_decisions/"/><link rel="canonical" href="https://ecorecipes.github.io/ExpertElicitation.jl/tutorials/03_ecology_ahp_swing_and_credal_decisions/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">ExpertElicitation.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Case Studies &amp; Tutorials</span><ul><li><a class="tocitem" href="../01_ecology_cooke_classical_and_idea_elicitation/">Cooke’s Classical Model (1991) and the IDEA four-step protocol (Hemming et al. 2018) in conservation ecology</a></li><li><a class="tocitem" href="../02_ecology_shelf_pooling_and_cpt_elicitation/">SHELF elicitation, external Bayesianity of opinion pooling, and catchment ecological health Bayesian network CPTs</a></li><li class="is-active"><a class="tocitem" href>AHP, Swing, and SMARTER conservation weights with credal decision analysis and coarsening certificates</a><ul class="internal"><li><a class="tocitem" href="#About-this-case-study"><span>About this case study</span></a></li><li><a class="tocitem" href="#Part-1:-Stakeholder-MCDA-weight-elicitation-(AHP,-Swing,-SMARTER)"><span>Part 1: Stakeholder MCDA weight elicitation (AHP, Swing, SMARTER)</span></a></li><li><a class="tocitem" href="#Part-2:-Bridging-MCDA-weights-to-DecisionAnalysis.AdditiveUtility"><span>Part 2: Bridging MCDA weights to <code>DecisionAnalysis.AdditiveUtility</code></span></a></li><li><a class="tocitem" href="#Part-3:-Propagating-inter-expert-disagreement-into-DecisionAnalysis.CredalSet"><span>Part 3: Propagating inter-expert disagreement into <code>DecisionAnalysis.CredalSet</code></span></a></li><li><a class="tocitem" href="#Part-4:-Coarsening-fidelity-certificates-and-provenance-ledger-(ResilienceCore)"><span>Part 4: Coarsening fidelity certificates and provenance ledger (<code>ResilienceCore</code>)</span></a></li></ul></li><li><a class="tocitem" href="../04_ecology_idea_workshop_and_mc2d_qmra/">From an IDEA expert workshop to two-dimensional Monte Carlo QMRA and epistemic EVPPI</a></li></ul></li><li><span class="tocitem">API Reference</span><ul><li><a class="tocitem" href="../../api/distributions/">Elicitation distributions (PERT, Metalog, bounded &amp; empirical)</a></li><li><a class="tocitem" href="../../api/fitting_cooke/">Distribution fitting, IDEA and Cooke&#39;s Classical Model</a></li><li><a class="tocitem" href="../../api/workshop/">IDEA / SHELF workshops, feedback, calibration &amp; I/O</a></li><li><a class="tocitem" href="../../api/mc2d/">Two-dimensional Monte Carlo (mc2d)</a></li><li><a class="tocitem" href="../../api/pooling_cpt/">Opinion pooling, divergences and structured CPTs</a></li><li><a class="tocitem" href="../../api/mcda_weights/">MCDA weights and protocol provenance</a></li><li><a class="tocitem" href="../../api/extensions/">Ecosystem interfaces, extensions and exceptions</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Case Studies &amp; Tutorials</a></li><li class="is-active"><a href>AHP, Swing, and SMARTER conservation weights with credal decision analysis and coarsening certificates</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>AHP, Swing, and SMARTER conservation weights with credal decision analysis and coarsening certificates</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/ExpertElicitation.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ecorecipes/ExpertElicitation.jl/blob/main/docs/src/tutorials/03_ecology_ahp_swing_and_credal_decisions.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="AHP,-Swing,-and-SMARTER-conservation-weights-with-credal-decision-analysis-and-coarsening-certificates"><a class="docs-heading-anchor" href="#AHP,-Swing,-and-SMARTER-conservation-weights-with-credal-decision-analysis-and-coarsening-certificates">AHP, Swing, and SMARTER conservation weights with credal decision analysis and coarsening certificates</a><a id="AHP,-Swing,-and-SMARTER-conservation-weights-with-credal-decision-analysis-and-coarsening-certificates-1"></a><a class="docs-heading-anchor-permalink" href="#AHP,-Swing,-and-SMARTER-conservation-weights-with-credal-decision-analysis-and-coarsening-certificates" title="Permalink"></a></h1><p>Simon Frost</p><ul><li><a href="#about-this-case-study">About this case study</a></li><li><a href="#part-1-stakeholder-mcda-weight-elicitation-ahp-swing-smarter">Part 1: Stakeholder MCDA weight elicitation (AHP, Swing, SMARTER)</a></li><li><a href="#part-2-bridging-mcda-weights-to-decisionanalysisadditiveutility">Part 2: Bridging MCDA weights to <code>DecisionAnalysis.AdditiveUtility</code></a></li><li><a href="#part-3-propagating-inter-expert-disagreement-into-decisionanalysiscredalset">Part 3: Propagating inter-expert disagreement into <code>DecisionAnalysis.CredalSet</code></a></li><li><a href="#part-4-coarsening-fidelity-certificates-and-provenance-ledger-resiliencecore">Part 4: Coarsening fidelity certificates and provenance ledger (<code>ResilienceCore</code>)</a></li></ul><h2 id="About-this-case-study"><a class="docs-heading-anchor" href="#About-this-case-study">About this case study</a><a id="About-this-case-study-1"></a><a class="docs-heading-anchor-permalink" href="#About-this-case-study" title="Permalink"></a></h2><p>Conservation decisions combine <strong>value judgements</strong> (how stakeholders weigh biodiversity, connectivity, water quality, and budget) with <strong>epistemic uncertainty</strong> (where ecological experts disagree on species recovery probabilities). Collapsing expert disagreement into a single averaged prior hides deep uncertainty that can invert optimal management choices.</p><p>This case study links <code>ExpertElicitation.jl</code> directly to <code>DecisionAnalysis.jl</code> and <code>ResilienceCore.jl</code> across four integrated stages:</p><ol><li><strong>Multi-criteria weight elicitation</strong>: <strong>Saaty (1980) AHP</strong>  (individual consistency diagnostics, repairing an inconsistent  matrix with <span>$\mathrm{CR} &gt; 0.10$</span>, and group AIJ vs. AIP  aggregation), <strong>von Winterfeldt &amp; Edwards (1986) Swing weighting</strong>,  and <strong>Edwards &amp; Barron (1994) SMARTER</strong> Rank Order Centroid (ROC)  weights.</li><li><strong>Multi-attribute additive utility</strong>: bridging elicited stakeholder  weights straight into <code>DecisionAnalysis.AdditiveUtility</code>  (<code>elicited_additive_utility</code>).</li><li><strong>Credal decision analysis under inter-expert disagreement</strong>:  mapping a five-expert panel directly into a  <code>DecisionAnalysis.CredalSet</code> (<code>experts_to_credal_set</code>) and  contrasting <strong><span>$\Gamma$</span>-Maximin</strong>, <strong>Smooth Ambiguity</strong>  (Klibanoff–Marinacci–Mukerji 2005), and <strong>E-Admissibility</strong> against  pooled <code>FiniteBelief</code> / <code>SampleBelief</code> (<code>elicited_sample_belief</code>)  expectations and exact <strong>EVPI</strong>.</li><li><strong>Fidelity certificates &amp; provenance ledgers</strong>: emitting  <code>ResilienceCore.CoarseningBound</code> total-variation certificates  quantifying the worst-case fidelity loss of replacing the  five-expert credal ensemble with a single pooled Decision Maker,  plus a consolidated <code>ResilienceCore.ModelLedger</code>.</li></ol><h2 id="Part-1:-Stakeholder-MCDA-weight-elicitation-(AHP,-Swing,-SMARTER)"><a class="docs-heading-anchor" href="#Part-1:-Stakeholder-MCDA-weight-elicitation-(AHP,-Swing,-SMARTER)">Part 1: Stakeholder MCDA weight elicitation (AHP, Swing, SMARTER)</a><a id="Part-1:-Stakeholder-MCDA-weight-elicitation-(AHP,-Swing,-SMARTER)-1"></a><a class="docs-heading-anchor-permalink" href="#Part-1:-Stakeholder-MCDA-weight-elicitation-(AHP,-Swing,-SMARTER)" title="Permalink"></a></h2><p>Four stakeholders (<code>ecologist</code>, <code>hydrologist</code>, <code>land_manager</code>, <code>economist</code>) evaluate four catchment conservation criteria: <code>:biodiversity</code>, <code>:connectivity</code>, <code>:water_quality</code>, and <code>:cost_efficiency</code>.</p><p>First, we inspect an initially inconsistent AHP matrix (<span>$\mathrm{CR} &gt; 0.10$</span>) submitted by one participant, verify how <code>ahp_weights(...; strict=true)</code> flags it with <code>AHPConsistencyError</code>, and compare all four consistent stakeholder matrices under AIJ (Aggregation of Individual Judgments) and AIP (Aggregation of Individual Priorities):</p><pre><code class="language-julia hljs">using ExpertElicitation
+using DecisionAnalysis
+using Distributions
+using LinearAlgebra
+using Plots
+using Random
+using ResilienceCore
+using Statistics
+using Tables
+include(joinpath(&quot;..&quot;, &quot;_common.jl&quot;))
+
+criteria = [:biodiversity, :connectivity, :water_quality, :cost_efficiency]
+
+# An inconsistent draft matrix (circular preference bio &gt; conn &gt; water &gt; bio)
+A_inconsistent = [
+    1.0   4.0   1/3   5.0;
+    1/4   1.0   5.0   2.0;
+    3.0   1/5   1.0   4.0;
+    1/5   1/2   1/4   1.0
+]
+res_bad = ahp_weights(A_inconsistent; criteria)
+println(&quot;Draft matrix: lambda_max = &quot;, round(res_bad.lambda_max; digits=4),
+        &quot;, CR = &quot;, round(res_bad.cr; digits=4),
+        &quot;, consistent = &quot;, res_bad.is_consistent)
+
+# Four consistent stakeholder matrices (all CR &lt; 0.06)
+A_eco = [
+    1.0   2.0   3.0   6.0;
+    1/2   1.0   2.0   4.0;
+    1/3   1/2   1.0   3.0;
+    1/6   1/4   1/3   1.0
+]
+A_hyd = [
+    1.0   2.0   1/2   4.0;
+    1/2   1.0   1/3   3.0;
+    2.0   3.0   1.0   5.0;
+    1/4   1/3   1/5   1.0
+]
+A_mgr = [
+    1.0   2.0   2.0   2.0;
+    1/2   1.0   1.0   1.0;
+    1/2   1.0   1.0   1.0;
+    1/2   1.0   1.0   1.0
+]
+A_ecn = [
+    1.0   2.0   1.0   1/2;
+    1/2   1.0   1/2   1/3;
+    1.0   2.0   1.0   1/2;
+    2.0   3.0   2.0   1.0
+]
+
+stakeholders = [:ecologist, :hydrologist, :land_manager, :economist]
+mats = [A_eco, A_hyd, A_mgr, A_ecn]
+
+ahp_aij = ahp_group_weights(mats; aggregation=:aij, method=:eigenvector, criteria)
+ahp_aip = ahp_group_weights(mats; aggregation=:aip, method=:eigenvector, criteria)
+
+# Compare against Swing weighting and SMARTER ROC weights from the consensus ranking
+sw = swing_weights([:biodiversity =&gt; 100, :water_quality =&gt; 78,
+                    :connectivity =&gt; 55, :cost_efficiency =&gt; 48];
+                   expected_order=[:biodiversity, :water_quality, :connectivity,
+                                   :cost_efficiency])
+# Reorder criteria to match AHP order for table comparison
+sw_ordered = swing_weights([100, 55, 78, 48]; criteria,
+                           expected_order=[:biodiversity, :water_quality, :connectivity,
+                                           :cost_efficiency])
+roc = smart_weights([1, 3, 2, 4]; method=:smarter, criteria)
+
+w_rows = [
+    [criteria[i], ahp_aij.weights[i], ahp_aip.weights[i],
+     sw_ordered.weights[i], roc.weights[i]]
+    for i in 1:4
+]
+md_table([&quot;Criterion&quot;, &quot;AHP (AIJ)&quot;, &quot;AHP (AIP)&quot;, &quot;Swing&quot;, &quot;SMARTER (ROC)&quot;], w_rows; digits=4)</code></pre><pre><code class="nohighlight hljs">Draft matrix: lambda_max = 5.8955, CR = 0.702, consistent = false</code></pre><table><tr><th style="text-align: left">Criterion</th><th style="text-align: right">AHP (AIJ)</th><th style="text-align: right">AHP (AIP)</th><th style="text-align: right">Swing</th><th style="text-align: right">SMARTER (ROC)</th></tr><tr><td style="text-align: left"><code>biodiversity</code></td><td style="text-align: right">0.3694</td><td style="text-align: right">0.3688</td><td style="text-align: right">0.3559</td><td style="text-align: right">0.5208</td></tr><tr><td style="text-align: left"><code>connectivity</code></td><td style="text-align: right">0.2037</td><td style="text-align: right">0.2036</td><td style="text-align: right">0.1957</td><td style="text-align: right">0.1458</td></tr><tr><td style="text-align: left"><code>water_quality</code></td><td style="text-align: right">0.2693</td><td style="text-align: right">0.2697</td><td style="text-align: right">0.2776</td><td style="text-align: right">0.2708</td></tr><tr><td style="text-align: left"><code>cost_efficiency</code></td><td style="text-align: right">0.1576</td><td style="text-align: right">0.1579</td><td style="text-align: right">0.1708</td><td style="text-align: right">0.0625</td></tr></table><pre><code class="language-julia hljs">println(&quot;Group AHP (AIJ): lambda_max = &quot;, round(ahp_aij.lambda_max; digits=4),
+        &quot;, CR = &quot;, round(ahp_aij.cr; digits=4), &quot;, consistent = &quot;, ahp_aij.is_consistent)
+println(&quot;Individual CRs:  &quot;,
+        join([&quot;$(stakeholders[i])=$(round(ahp_aij.individual_results[i].cr; digits=4))&quot;
+              for i in 1:4], &quot;, &quot;))
+
+W_mat = hcat(ahp_aij.weights, ahp_aip.weights, sw_ordered.weights, roc.weights)
+plt_mcda = grouped_bars(String.(criteria),
+                        [&quot;AHP (AIJ)&quot;, &quot;AHP (AIP)&quot;, &quot;Swing&quot;, &quot;SMARTER (ROC)&quot;], W_mat;
+                        ylabel=&quot;Normalised criterion weight&quot;,
+                        title=&quot;Stakeholder conservation priority weights across MCDA protocols&quot;)
+png_figure(plt_mcda)</code></pre><pre><code class="nohighlight hljs">Group AHP (AIJ): lambda_max = 4.0059, CR = 0.0022, consistent = true
+Individual CRs:  ecologist=0.0115, hydrologist=0.0189, land_manager=0.0, economist=0.0038</code></pre><p><img src="../03_ecology_ahp_swing_and_credal_decisions_files/figure-commonmark/cell-3-output-2.png" alt/></p><p>Notice the close structural agreement between AHP AIJ (<code>CR = 0.0022</code>), AHP AIP, and Swing weighting on <code>:biodiversity</code> (~<code>0.36</code>), <code>:water_quality</code> (~<code>0.27</code>), <code>:connectivity</code> (~<code>0.20</code>), and <code>:cost_efficiency</code> (~<code>0.16</code>), whereas SMARTER’s pure rank-order centroid assigns steeper weight (<code>0.521</code>) to the top-ranked criterion because it uses ordinal rank information alone.</p><h2 id="Part-2:-Bridging-MCDA-weights-to-DecisionAnalysis.AdditiveUtility"><a class="docs-heading-anchor" href="#Part-2:-Bridging-MCDA-weights-to-DecisionAnalysis.AdditiveUtility">Part 2: Bridging MCDA weights to <code>DecisionAnalysis.AdditiveUtility</code></a><a id="Part-2:-Bridging-MCDA-weights-to-DecisionAnalysis.AdditiveUtility-1"></a><a class="docs-heading-anchor-permalink" href="#Part-2:-Bridging-MCDA-weights-to-DecisionAnalysis.AdditiveUtility" title="Permalink"></a></h2><p>We evaluate four candidate catchment management actions — <code>:status_quo</code>, <code>:riparian_buffer</code>, <code>:wetland_corridor</code>, and <code>:intensive_restoration</code> — across five discrete states of endangered-species recovery probability (<code>:very_low</code>, <code>:low</code>, <code>:moderate</code>, <code>:high</code>, <code>:very_high</code>). Using <code>elicited_additive_utility</code>, the AHP AIJ weights combine scaled attribute utilities (<code>LinearUtility</code> on <code>[0, 1]</code>) into a single multi-attribute payoff table:</p><pre><code class="language-julia hljs">u_funcs = Dict(
+    :biodiversity    =&gt; LinearUtility(:biodiversity; worst=0.0, best=100.0),
+    :connectivity    =&gt; LinearUtility(:connectivity; worst=0.0, best=100.0),
+    :water_quality   =&gt; LinearUtility(:water_quality; worst=0.0, best=100.0),
+    :cost_efficiency =&gt; LinearUtility(:cost_efficiency; worst=0.0, best=100.0),
+)
+
+u_ahp   = elicited_additive_utility(ahp_aij, u_funcs)
+u_swing = elicited_additive_utility(sw_ordered, u_funcs)
+
+# Ecological outcomes (biodiversity, connectivity, water_quality, cost_efficiency) across
+# 5 recovery-rate states s ∈ {0.10, 0.30, 0.50, 0.70, 0.90}
+state_names = [:very_low, :low, :moderate, :high, :very_high]
+state_grid  = [0.10, 0.30, 0.50, 0.70, 0.90]
+actions     = [:status_quo, :riparian_buffer, :wetland_corridor, :intensive_restoration]
+
+function action_outcomes(a::Symbol, r::Float64)
+    if a === :status_quo
+        return (; biodiversity=15.0 + 35.0 * r, connectivity=20.0 + 15.0 * r,
+                water_quality=25.0 + 10.0 * r, cost_efficiency=98.0)
+    elseif a === :riparian_buffer
+        # Robust hedge: highest floor under grim recovery, steady moderate upside
+        return (; biodiversity=50.0 + 20.0 * r, connectivity=55.0 + 15.0 * r,
+                water_quality=68.0 + 14.0 * r, cost_efficiency=76.0)
+    elseif a === :wetland_corridor
+        # High-upside ecological wager: vulnerable if recovery fails, strongest if recovery succeeds
+        return (; biodiversity=20.0 + 88.0 * r, connectivity=35.0 + 70.0 * r,
+                water_quality=45.0 + 55.0 * r, cost_efficiency=66.0)
+    else
+        # :intensive_restoration: strong ecological gains across the board, expensive
+        return (; biodiversity=45.0 + 48.0 * r, connectivity=60.0 + 30.0 * r,
+                water_quality=64.0 + 26.0 * r, cost_efficiency=24.0)
+    end
+end
+
+Q = [u_ahp(action_outcomes(a, r)) for a in actions, r in state_grid]
+pt = PayoffTable(actions, state_names, Q)
+
+q_rows = [vcat([actions[i]], [Q[i, j] for j in 1:5]) for i in 1:4]
+md_table(vcat([&quot;Action&quot;], String.(state_names)), q_rows; digits=3)</code></pre><table><tr><th style="text-align: left">Action</th><th style="text-align: right">very_low</th><th style="text-align: right">low</th><th style="text-align: right">moderate</th><th style="text-align: right">high</th><th style="text-align: right">very_high</th></tr><tr><td style="text-align: left"><code>status_quo</code></td><td style="text-align: right">0.337</td><td style="text-align: right">0.374</td><td style="text-align: right">0.411</td><td style="text-align: right">0.449</td><td style="text-align: right">0.486</td></tr><tr><td style="text-align: left"><code>riparian_buffer</code></td><td style="text-align: right">0.614</td><td style="text-align: right">0.642</td><td style="text-align: right">0.671</td><td style="text-align: right">0.699</td><td style="text-align: right">0.728</td></tr><tr><td style="text-align: left"><code>wetland_corridor</code></td><td style="text-align: right">0.432</td><td style="text-align: right">0.555</td><td style="text-align: right">0.678</td><td style="text-align: right">0.801</td><td style="text-align: right">0.925</td></tr><tr><td style="text-align: left"><code>intensive_restoration</code></td><td style="text-align: right">0.529</td><td style="text-align: right">0.591</td><td style="text-align: right">0.653</td><td style="text-align: right">0.715</td><td style="text-align: right">0.776</td></tr></table><h2 id="Part-3:-Propagating-inter-expert-disagreement-into-DecisionAnalysis.CredalSet"><a class="docs-heading-anchor" href="#Part-3:-Propagating-inter-expert-disagreement-into-DecisionAnalysis.CredalSet">Part 3: Propagating inter-expert disagreement into <code>DecisionAnalysis.CredalSet</code></a><a id="Part-3:-Propagating-inter-expert-disagreement-into-DecisionAnalysis.CredalSet-1"></a><a class="docs-heading-anchor-permalink" href="#Part-3:-Propagating-inter-expert-disagreement-into-DecisionAnalysis.CredalSet" title="Permalink"></a></h2><p>Five amphibian conservation experts disagree sharply on the post-restoration recovery probability <span>$r \in (0, 1)$</span>: two pessimistic field biologists (<code>exp_1</code>, <code>exp_2</code>), one moderate modeller (<code>exp_3</code>), and two optimistic habitat specialists (<code>exp_4</code>, <code>exp_5</code>).</p><p>Rather than collapsing this disagreement prematurely, <code>experts_to_credal_set</code> discretises every expert’s elicited Beta distribution onto the 5-state grid as an extreme-point generator of a <code>DecisionAnalysis.CredalSet</code>:</p><pre><code class="language-julia hljs">expert_dists = [
+    Beta(2.2, 7.5),   # exp_1: pessimistic (mean 0.23)
+    Beta(3.0, 6.5),   # exp_2: cautious    (mean 0.32)
+    Beta(5.0, 5.0),   # exp_3: moderate    (mean 0.50)
+    Beta(7.0, 3.5),   # exp_4: optimistic  (mean 0.67)
+    Beta(8.5, 2.5),   # exp_5: bullish     (mean 0.77)
+]
+expert_ids = [:exp_1, :exp_2, :exp_3, :exp_4, :exp_5]
+
+credal = experts_to_credal_set(expert_dists, state_grid; state_labels=state_names)
+dp_credal = DecisionProblem(pt, credal)
+
+# Compare against the single equal-weighted linear pool &amp; logarithmic pool
+dm_lin = pool_experts(expert_dists; method=:linear, expert_names=expert_ids)
+dm_log = pool_experts(expert_dists; method=:logarithmic, expert_names=expert_ids)
+
+bel_lin = FiniteBelief(state_names,
+                       extreme_points(experts_to_credal_set([dm_lin], state_grid;
+                                                            state_labels=state_names))[1])
+bel_log = FiniteBelief(state_names,
+                       extreme_points(experts_to_credal_set([dm_log], state_grid;
+                                                            state_labels=state_names))[1])
+
+dp_lin = DecisionProblem(pt, bel_lin)
+dp_log = DecisionProblem(pt, bel_log)
+
+res_meu_lin = decide(dp_lin, MaxExpectedUtility())
+res_meu_log = decide(dp_log, MaxExpectedUtility())
+res_gmm     = decide(dp_credal, GammaMaximin())
+res_sa_low  = decide(dp_credal, DecisionRule(SmoothAmbiguity(2.0)))
+res_sa_high = decide(dp_credal, DecisionRule(SmoothAmbiguity(40.0)))
+res_eadm    = decide(dp_credal, EAdmissible())
+
+evpi_lin = evpi(dp_lin)
+evpi_log = evpi(dp_log)
+
+dec_rows = [
+    [&quot;MEU (LinearPool DM)&quot;, first_choice(res_meu_lin), maximum(res_meu_lin.scores)],
+    [&quot;MEU (LogarithmicPool DM)&quot;, first_choice(res_meu_log), maximum(res_meu_log.scores)],
+    [&quot;Smooth Ambiguity (eta = 2)&quot;, first_choice(res_sa_low), maximum(res_sa_low.scores)],
+    [&quot;Smooth Ambiguity (eta = 40)&quot;, first_choice(res_sa_high), maximum(res_sa_high.scores)],
+    [&quot;Gamma-Maximin (CredalSet)&quot;, first_choice(res_gmm), maximum(res_gmm.scores)],
+    [&quot;E-Admissible set&quot;, res_eadm.chosen, &quot;-&quot;],
+]
+md_table([&quot;Decision rule&quot;, &quot;Chosen action(s)&quot;, &quot;Top score&quot;], dec_rows; digits=4)</code></pre><table><tr><th style="text-align: left">Decision rule</th><th style="text-align: right">Chosen action(s)</th><th style="text-align: right">Top score</th></tr><tr><td style="text-align: left">MEU (LinearPool DM)</td><td style="text-align: right"><code>wetland_corridor</code></td><td style="text-align: right">0.6762</td></tr><tr><td style="text-align: left">MEU (LogarithmicPool DM)</td><td style="text-align: right"><code>wetland_corridor</code></td><td style="text-align: right">0.6825</td></tr><tr><td style="text-align: left">Smooth Ambiguity (eta = 2)</td><td style="text-align: right"><code>riparian_buffer</code></td><td style="text-align: right">0.6694</td></tr><tr><td style="text-align: left">Smooth Ambiguity (eta = 40)</td><td style="text-align: right"><code>riparian_buffer</code></td><td style="text-align: right">0.6555</td></tr><tr><td style="text-align: left">Gamma-Maximin (CredalSet)</td><td style="text-align: right"><code>riparian_buffer</code></td><td style="text-align: right">0.6319</td></tr><tr><td style="text-align: left">E-Admissible set</td><td style="text-align: right"><code>riparian_buffer</code>, <code>wetland_corridor</code></td><td style="text-align: right">-</td></tr></table><pre><code class="language-julia hljs">println(&quot;EVPI under LinearPool DM:      &quot;, round(evpi_lin; digits=5), &quot; utility units&quot;)
+println(&quot;EVPI under LogarithmicPool DM: &quot;, round(evpi_log; digits=5), &quot; utility units&quot;)
+
+# Continuous SampleBelief directly from the LinearPool for Monte Carlo verification
+sb = elicited_sample_belief(dm_lin; n_draws=2000, parameter=:recovery, rng=Xoshiro(42))
+mc_means = [mean(u_ahp(action_outcomes(a, r)) for r in sb.draws.recovery) for a in actions]
+println(&quot;Monte Carlo EU (2000 draws from LinearPool): &quot;,
+        join([&quot;$(actions[i])=$(round(mc_means[i]; digits=4))&quot; for i in 1:4], &quot;, &quot;))</code></pre><pre><code class="nohighlight hljs">EVPI under LinearPool DM:      0.04752 utility units
+EVPI under LogarithmicPool DM: 0.0234 utility units
+Monte Carlo EU (2000 draws from LinearPool): status_quo=0.4113, riparian_buffer=0.6707, wetland_corridor=0.6783, intensive_restoration=0.6529</code></pre><pre><code class="language-julia hljs"># Visualise expected utility of every action across the 5 individual expert priors
+E_mat = [dot(Q[a, :], extreme_points(credal)[e]) for a in 1:4, e in 1:5]
+plt_eu = plot(; xticks=(1:5, String.(expert_ids)), xlabel=&quot;Individual expert prior in CredalSet&quot;,
+              ylabel=&quot;Expected multi-attribute utility&quot;,
+              title=&quot;Action rankings shift across individual experts in the CredalSet&quot;)
+for a in 1:4
+    plot!(plt_eu, 1:5, E_mat[a, :]; marker=:circle, markersize=5, label=String(actions[a]))
+end
+png_figure(plt_eu)</code></pre><p><img src="../03_ecology_ahp_swing_and_credal_decisions_files/figure-commonmark/cell-7-output-1.png" alt/></p><p>The credal sensitivity plot exposes what a single averaged prior conceals: pessimistic experts (<code>exp_1</code>, <code>exp_2</code>) strongly favour <code>:riparian_buffer</code> (or <code>:intensive_restoration</code> under heavy downside protection), while optimistic experts (<code>exp_4</code>, <code>exp_5</code>) favour <code>:wetland_corridor</code>. Consequently, <code>EAdmissible</code> preserves the genuine policy contention, and increasing ambiguity aversion <span>$\eta$</span> in <code>SmoothAmbiguity</code> smoothly transitions from the pooled optimum toward the <span>$\Gamma$</span>-Maximin choice.</p><h2 id="Part-4:-Coarsening-fidelity-certificates-and-provenance-ledger-(ResilienceCore)"><a class="docs-heading-anchor" href="#Part-4:-Coarsening-fidelity-certificates-and-provenance-ledger-(ResilienceCore)">Part 4: Coarsening fidelity certificates and provenance ledger (<code>ResilienceCore</code>)</a><a id="Part-4:-Coarsening-fidelity-certificates-and-provenance-ledger-(ResilienceCore)-1"></a><a class="docs-heading-anchor-permalink" href="#Part-4:-Coarsening-fidelity-certificates-and-provenance-ledger-(ResilienceCore)" title="Permalink"></a></h2><p>When a decision-maker collapses the five-expert credal ensemble into a single pooled Decision Maker (<code>dm_lin</code> or <code>dm_log</code>), <code>elicitation_coarsening_bound</code> (and <code>ResilienceCore.coarsening_bound</code>) certifies the exact worst-case total-variation distance <span>$\max_e \mathrm{TV}(f_e, f_{\mathrm{DM}})$</span> incurred by that reduction — and chains subsequent simplifications (e.g. <code>LinearPool -&gt; LogarithmicPool</code>) via <code>compose_bounds</code>:</p><pre><code class="language-julia hljs">cb_lin = elicitation_coarsening_bound(expert_dists, dm_lin; metric=:tv,
+                                      fine_model=:five_experts,
+                                      coarse_model=:linear_dm)
+cb_log = elicitation_coarsening_bound(expert_dists, dm_log; metric=:tv,
+                                      fine_model=:five_experts,
+                                      coarse_model=:log_dm)
+cb_pool_shift = coarsening_bound(dm_lin, dm_log; metric=:tv,
+                                 fine_model=:linear_dm,
+                                 coarse_model=:log_dm)
+cb_chain = compose_bounds(cb_lin, cb_pool_shift)
+
+bound_rows = [
+    [&quot;`five_experts -&gt; linear_dm`&quot;, cb_lin.error_bound, cb_lin.witness[:mean_distance]],
+    [&quot;`five_experts -&gt; log_dm` (direct)&quot;, cb_log.error_bound, cb_log.witness[:mean_distance]],
+    [&quot;`linear_dm -&gt; log_dm`&quot;, cb_pool_shift.error_bound, cb_pool_shift.error_bound],
+    [&quot;chained triangle bound (`experts -&gt; lin -&gt; log`)&quot;, cb_chain.error_bound, &quot;-&quot;],
+]
+md_table([&quot;Coarsening step&quot;, &quot;Max TV bound&quot;, &quot;Mean TV across experts&quot;], bound_rows; digits=4)</code></pre><table><tr><th style="text-align: left">Coarsening step</th><th style="text-align: right">Max TV bound</th><th style="text-align: right">Mean TV across experts</th></tr><tr><td style="text-align: left"><code>five_experts -&gt; linear_dm</code></td><td style="text-align: right">0.5248</td><td style="text-align: right">0.4264</td></tr><tr><td style="text-align: left"><code>five_experts -&gt; log_dm</code> (direct)</td><td style="text-align: right">0.6705</td><td style="text-align: right">0.4481</td></tr><tr><td style="text-align: left"><code>linear_dm -&gt; log_dm</code></td><td style="text-align: right">0.3312</td><td style="text-align: right">0.3312</td></tr><tr><td style="text-align: left">chained triangle bound (<code>experts -&gt; lin -&gt; log</code>)</td><td style="text-align: right">0.8559</td><td style="text-align: right">-</td></tr></table><pre><code class="language-julia hljs">card = ElicitationProtocolCard(; protocol=:ahp_swing_credal,
+                               study_name=:catchment_conservation_mcda,
+                               target_variables=[:recovery_prob, :mcda_weights],
+                               experts=vcat(stakeholders, expert_ids),
+                               facilitator=&quot;Conservation Decision Team&quot;,
+                               n_rounds=2,
+                               n_seed_questions=0,
+                               aggregation_method=:credal_set,
+                               notes=&quot;AHP AIJ + Swing MCDA weights coupled with 5-expert CredalSet&quot;,
+                               diagnostics=Dict(:ahp_aij_cr =&gt; ahp_aij.cr,
+                                                :max_tv_linear_dm =&gt; cb_lin.error_bound,
+                                                :max_tv_log_dm =&gt; cb_log.error_bound))
+
+led_ahp = derivation_ledger(ahp_aij; name=:stakeholder_ahp_aij)
+led_sw  = derivation_ledger(sw_ordered; name=:stakeholder_swing)
+led_card = derivation_ledger(card)
+final_ledger = merge_ledgers(:conservation_decision_audit, [led_ahp, led_sw, led_card],
+                             DerivationEvent(:coarsen, :conservation_decision_audit;
+                                             inputs=[:stakeholder_ahp_aij, :stakeholder_swing,
+                                                     card.study_name],
+                                             witness=cb_lin,
+                                             verification=:checked_runtime,
+                                             error_bound=cb_lin.error_bound,
+                                             note=&quot;Credal-to-DM TV fidelity certificate attached&quot;))
+println(final_ledger)
+println(&quot;Total certified error bound: &quot;, round(total_error_bound(final_ledger); digits=4))</code></pre><pre><code class="nohighlight hljs">ModelLedger(:conservation_decision_audit, 4 events)
+Total certified error bound: 0.527</code></pre><p>Notice how <code>cb_log.error_bound</code> exceeds <code>cb_lin.error_bound</code>: collapsing disagreeing experts via logarithmic pooling discards tail support faster (larger worst-case TV from extreme experts) than linear pooling, quantifying exactly why credal rules (<code>CredalSet</code> + <code>GammaMaximin</code> / <code>SmoothAmbiguity</code>) are essential whenever worst-case TV exceeds ~<code>0.4</code>.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../02_ecology_shelf_pooling_and_cpt_elicitation/">« SHELF elicitation, external Bayesianity of opinion pooling, and catchment ecological health Bayesian network CPTs</a><a class="docs-footer-nextpage" href="../04_ecology_idea_workshop_and_mc2d_qmra/">From an IDEA expert workshop to two-dimensional Monte Carlo QMRA and epistemic EVPPI »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 4 December 2026 20:24">Friday 4 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
