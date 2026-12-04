@@ -21,10 +21,12 @@ implementations.
 | `elicitation_reference.R` | R `SHELF` 1.13.0 | `test/fixtures/validation/shelf_reference.json` | Least-squares CDF fitting (`Normal`, `Student-t`, `Gamma`, `LogNormal`, `Beta`), shifted bounds, roulette histograms, multi-expert `LinearPool` CDFs & quantiles |
 | `elicitation_reference.R` | R `ahpsurvey` 0.4.3 | `test/fixtures/validation/ahpsurvey_reference.json` | AHP principal eigenvector & row geometric mean weights, `lambda_max`, `CI`, `CR` (Saaty & Alonso–Lamata RI), AIJ & AIP group aggregation |
 | `scipy_elicitation_reference.py` | Python `numpy` 2.0.2 / `scipy` 1.13.1 | `test/fixtures/validation/scipy_elicitation_reference.json` | Cooke Classical Model (3- & 5-quantile, global & item weights, optimal `alpha*`), Modified Beta-PERT, IDEA 4-step linear/log-odds rescaling, heterogeneous `LogarithmicPool` & divergences (`KL`, `JS`, `TV`, `W1`), Cain / Noisy-OR / Noisy-MAX / Ranked-Node CPTs, Swing & SMARTER ROC weights |
+| `parity_check.jl` | Live Python `scipy.stats`/`scipy.interpolate` + R `stats`/`boot` | (live assertions `< 1e-8`) | `PERT`/`ModifiedPERT`, `Metalog`, `mc_summary`, `mc_prob`, `tornado_variability`, `tornado_uncertainty`, `mc_evsi` importance-sampling weights/ESS/EVSI/ENBS, conditional-quantile PCHIP, and proxy-taxon transfer-bias bounded Beta |
 
-## Regenerating fixtures
+## Regenerating fixtures & running live parity checks
 
 ```sh
 Rscript validation/elicitation_reference.R
 python3 validation/scipy_elicitation_reference.py
+julia +1.13 --project=. validation/parity_check.jl
 ```

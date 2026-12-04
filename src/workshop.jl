@@ -1784,3 +1784,487 @@ function score_idea_panel(
         expert_order = exp_order
     )
 end
+
+# ==============================================================================
+# 5. IDEA Round 1 -> Round 2 Behavioral Convergence & Herding Diagnostics
+# ==============================================================================
+
+"""
+    QuestionRoundDiagnostic
+
+Per-question Round 1 → Round 2 behavioral convergence and herding diagnostic inside an
+[`IDEARoundDiagnostics`](@ref) audit produced by [`idea_round_diagnostics`](@ref).
+
+Fields:
+- `question_id::Symbol`: question identifier.
+- `is_seed::Bool`: `true` when a finite ground-truth realization is available for scoring.
+- `realization::Union{Nothing, Float64}`: known ground truth, if available.
+- `n_experts::Int`: number of experts with paired Round 1 and Round 2 responses.
+- `target_confidence::Float64`: common rescaled credible-interval level.
+- `r1_width::Float64`, `r2_width::Float64`: mean rescaled interval widths in Rounds 1 and 2.
+- `width_ratio::Float64`: `r2_width / r1_width`.
+- `width_compression::Float64`: fractional interval collapse `1 - r2_width / r1_width`.
+- `r1_median::Float64`, `r2_median::Float64`, `median_shift::Float64`: group median best
+  estimates and shift `r2_median - r1_median`.
+- `r1_iqr::Float64`, `r2_iqr::Float64`, `iqr_ratio::Float64`, `iqr_narrowing::Float64`:
+  inter-expert IQR of best estimates in Rounds 1 and 2, their ratio, and fractional narrowing.
+- `r1_coverage`, `r2_coverage`, `delta_coverage`: empirical seed coverage (`r2 - r1`,
+  `nothing` on target questions without truth).
+- `r1_winkler`, `r2_winkler`, `delta_winkler`: mean strictly proper Winkler interval score
+  (`r2 - r1`, where negative values indicate improvement; `nothing` without truth).
+- `outlier_anchor_flagged::Bool`: `true` when non-outlier experts converged sharply toward
+  an extreme Round 1 outlier without reciprocal revision by that outlier.
+- `outlier_anchor_expert::Union{Nothing, Symbol}`: identifier of the anchoring Round 1
+  outlier, if detected.
+- `herding_flagged::Bool`: `true` when sharp interval collapse occurred without empirical
+  calibration/Winkler improvement or when outlier anchoring was detected.
+- `herding_reasons::Vector{Symbol}`: diagnostic reason codes (`:sharp_interval_collapse`,
+  `:calibration_degradation`, `:outlier_anchoring`).
+"""
+struct QuestionRoundDiagnostic
+    question_id::Symbol
+    is_seed::Bool
+    realization::Union{Nothing, Float64}
+    n_experts::Int
+    target_confidence::Float64
+    r1_width::Float64
+    r2_width::Float64
+    width_ratio::Float64
+    width_compression::Float64
+    r1_median::Float64
+    r2_median::Float64
+    median_shift::Float64
+    r1_iqr::Float64
+    r2_iqr::Float64
+    iqr_ratio::Float64
+    iqr_narrowing::Float64
+    r1_coverage::Union{Nothing, Float64}
+    r2_coverage::Union{Nothing, Float64}
+    delta_coverage::Union{Nothing, Float64}
+    r1_winkler::Union{Nothing, Float64}
+    r2_winkler::Union{Nothing, Float64}
+    delta_winkler::Union{Nothing, Float64}
+    outlier_anchor_flagged::Bool
+    outlier_anchor_expert::Union{Nothing, Symbol}
+    herding_flagged::Bool
+    herding_reasons::Vector{Symbol}
+end
+
+"""
+    IDEARoundDiagnostics
+
+Panel-level and per-question Round 1 → Round 2 behavioral convergence and herding audit
+produced by [`idea_round_diagnostics`](@ref).
+
+Quantifies interval width ratios (`r2_width / r1_width`), median shifts, inter-expert IQR
+narrowing, seed-question empirical coverage and Winkler-score deltas (`delta_coverage`,
+`delta_winkler`), and potential **herding / anchoring** (`herding_flagged::Bool`). Implements
+`Tables.jl` row access over `questions`.
+"""
+struct IDEARoundDiagnostics
+    workshop_title::String
+    round1::Int
+    round2::Int
+    herding_compression_threshold::Float64
+    n_questions::Int
+    n_seed_questions::Int
+    questions::Vector{QuestionRoundDiagnostic}
+    mean_width_ratio::Float64
+    mean_width_compression::Float64
+    mean_abs_median_shift::Float64
+    mean_iqr_narrowing::Float64
+    panel_r1_coverage::Union{Nothing, Float64}
+    panel_r2_coverage::Union{Nothing, Float64}
+    delta_coverage::Union{Nothing, Float64}
+    panel_r1_winkler::Union{Nothing, Float64}
+    panel_r2_winkler::Union{Nothing, Float64}
+    delta_winkler::Union{Nothing, Float64}
+    n_flagged::Int
+    flagged_questions::Vector{Symbol}
+    herding_flagged::Bool
+end
+
+function _normalize_seed_truths(ws::ElicitationWorkshop, seed_truths)
+    known = Dict{Symbol, ElicitationQuestion}(q.id => q for q in ws.questions)
+    truths = Dict{Symbol, Float64}()
+    for q in ws.questions
+        if q.realization !== nothing
+            truths[q.id] = q.realization
+        end
+    end
+    seed_truths === nothing && return truths
+
+    entries = if seed_truths isa AbstractDict
+        [(Symbol(k), v) for (k, v) in pairs(seed_truths)]
+    elseif seed_truths isa NamedTuple
+        [(Symbol(k), v) for (k, v) in pairs(seed_truths)]
+    elseif seed_truths isa AbstractVector{<:Pair}
+        [(Symbol(first(p)), last(p)) for p in seed_truths]
+    else
+        throw(ArgumentError("seed_truths must be nothing, a Dict, NamedTuple, or Vector of Pairs, got $(typeof(seed_truths))"))
+    end
+
+    for (qid, raw_v) in entries
+        haskey(known, qid) ||
+            throw(ArgumentError("unknown question :$qid in seed_truths"))
+        q = known[qid]
+        val = Float64(raw_v)
+        isfinite(val) ||
+            throw(ArgumentError("seed truth for :$qid must be finite, got $raw_v"))
+        (q.lower <= val <= q.upper) ||
+            throw(
+            QuantileOrderError(
+                :realization, [q.lower, val, q.upper],
+                "seed truth $val for :$qid lies outside question bounds [$(q.lower), $(q.upper)]"
+            )
+        )
+        truths[qid] = val
+    end
+    return truths
+end
+
+function _detect_outlier_anchoring(
+        experts::Vector{Symbol},
+        r1_bests::Vector{Float64},
+        r2_bests::Vector{Float64},
+        r1_med::Float64,
+        r2_med::Float64,
+        thresh::Float64
+    )
+    n = length(r1_bests)
+    n < 3 && return false, nothing
+
+    best_idx = 1
+    best_dev = abs(r1_bests[1] - r1_med)
+    for i in 2:n
+        dev = abs(r1_bests[i] - r1_med)
+        if dev > best_dev
+            best_dev = dev
+            best_idx = i
+        end
+    end
+    best_dev <= 0.0 && return false, nothing
+
+    tukey = _iqr_outlier_flags(r1_bests)
+    others_r1 = Vector{Float64}(undef, n - 1)
+    k_other = 0
+    for j in 1:n
+        j == best_idx && continue
+        k_other += 1
+        others_r1[k_other] = r1_bests[j]
+    end
+    others_span = maximum(others_r1) - minimum(others_r1)
+    others_med = median(others_r1)
+    is_detached = abs(r1_bests[best_idx] - others_med) > 2.5 * max(others_span, 1.0e-12)
+    (tukey[best_idx] || is_detached) || return false, nothing
+
+    anchor = r1_bests[best_idx]
+    d1_sum = 0.0
+    d2_sum = 0.0
+    move_sum = 0.0
+    for j in 1:n
+        j == best_idx && continue
+        d1_sum += abs(r1_bests[j] - anchor)
+        d2_sum += abs(r2_bests[j] - anchor)
+        move_sum += abs(r2_bests[j] - r1_bests[j])
+    end
+    m_other = n - 1
+    d1_others = d1_sum / m_other
+    d2_others = d2_sum / m_other
+    others_move = move_sum / m_other
+    anchor_move = abs(r2_bests[best_idx] - anchor)
+
+    shift_frac = d1_others > 0.0 ? (d1_others - d2_others) / d1_others : 0.0
+    med_toward_anchor = (r2_med - r1_med) * (anchor - r1_med) > 0.0
+    anchor_stubborn = (anchor_move < 0.5 * others_move) || (anchor_move <= 0.1 * d1_others)
+
+    if shift_frac >= thresh && med_toward_anchor && anchor_stubborn
+        return true, experts[best_idx]
+    end
+    return false, nothing
+end
+
+"""
+    idea_round_diagnostics(ws::ElicitationWorkshop; seed_truths=nothing,
+                           herding_compression_threshold=0.35, round1=1, round2=2,
+                           target=nothing, scale=nothing) -> IDEARoundDiagnostics
+
+Audit Round 1 → Round 2 behavioral convergence and screen for group **herding / anchoring**
+across all questions in `ws` with paired responses in `round1` and `round2`.
+
+- Computes per-question and panel-level interval width ratio (`r2_width / r1_width`),
+  fractional width compression (`1 - r2_width / r1_width`), median shift, inter-expert IQR
+  narrowing, and—on seed questions (from `q.realization` or overridden via `seed_truths`)—
+  empirical coverage and Winkler interval-score deltas (`delta_coverage`, `delta_winkler`).
+- Flags potential **herding / anchoring** (`herding_flagged = true`) whenever:
+  1. Group credible intervals collapse by at least `herding_compression_threshold` (default
+     `0.35`, i.e., `r2_width / r1_width <= 0.65`) without improving empirical coverage or
+     Winkler interval score; or
+  2. Non-outlier experts converge sharply in Round 2 toward an extreme Round 1 outlier while
+     that outlier moves little in return (`outlier_anchor_flagged = true`).
+"""
+function idea_round_diagnostics(
+        ws::ElicitationWorkshop;
+        seed_truths::Union{Nothing, AbstractDict, NamedTuple, AbstractVector{<:Pair}} = nothing,
+        herding_compression_threshold::Real = 0.35,
+        round1::Integer = 1,
+        round2::Integer = 2,
+        target::Union{Nothing, Real} = nothing,
+        scale::Union{Nothing, Symbol} = nothing
+    )
+    thresh = Float64(herding_compression_threshold)
+    (isfinite(thresh) && 0.0 < thresh < 1.0) ||
+        throw(ArgumentError("herding_compression_threshold must lie strictly in (0, 1), got $herding_compression_threshold"))
+    r1_num = Int(round1)
+    r2_num = Int(round2)
+    (r1_num >= 1 && r2_num >= 1 && r1_num != r2_num) ||
+        throw(ArgumentError("round1 ($round1) and round2 ($round2) must be distinct integers >= 1"))
+    if target !== nothing
+        tf = Float64(target)
+        (isfinite(tf) && 0.0 < tf < 1.0) ||
+            throw(ArgumentError("target must lie strictly in (0, 1), got $target"))
+    end
+    if scale !== nothing && !(scale in (:linear, :logit, :log_odds))
+        throw(ArgumentError("scale must be nothing, :linear, or :logit, got :$scale"))
+    end
+
+    truth_map = _normalize_seed_truths(ws, seed_truths)
+    exp_order = Dict{Symbol, Int}(e.id => i for (i, e) in enumerate(ws.experts))
+
+    # Index responses by (question_id, round) -> Dict{expert => IDEAEstimate}
+    r1_by_q = Dict{Symbol, Dict{Symbol, IDEAEstimate}}()
+    r2_by_q = Dict{Symbol, Dict{Symbol, IDEAEstimate}}()
+    for r in ws.responses
+        if r.round == r1_num
+            d = get!(r1_by_q, r.variable) do
+                return Dict{Symbol, IDEAEstimate}()
+            end
+            d[r.expert] = r
+        elseif r.round == r2_num
+            d = get!(r2_by_q, r.variable) do
+                return Dict{Symbol, IDEAEstimate}()
+            end
+            d[r.expert] = r
+        end
+    end
+
+    # Pass 1: compute raw per-question metrics
+    raw_items = Vector{
+        @NamedTuple{
+            qid::Symbol,
+            truth::Union{Nothing, Float64},
+            n::Int,
+            tgt::Float64,
+            r1_w::Float64,
+            r2_w::Float64,
+            w_ratio::Float64,
+            w_comp::Float64,
+            r1_med::Float64,
+            r2_med::Float64,
+            med_shift::Float64,
+            r1_iqr::Float64,
+            r2_iqr::Float64,
+            iqr_ratio::Float64,
+            iqr_nar::Float64,
+            r1_cov::Union{Nothing, Float64},
+            r2_cov::Union{Nothing, Float64},
+            d_cov::Union{Nothing, Float64},
+            r1_wink::Union{Nothing, Float64},
+            r2_wink::Union{Nothing, Float64},
+            d_wink::Union{Nothing, Float64},
+            anchor_flag::Bool,
+            anchor_exp::Union{Nothing, Symbol},
+        }
+    }()
+
+    for q in ws.questions
+        d1 = get(r1_by_q, q.id, nothing)
+        d2 = get(r2_by_q, q.id, nothing)
+        (d1 === nothing || d2 === nothing) && continue
+
+        paired_exps = Symbol[e for e in keys(d1) if haskey(d2, e)]
+        isempty(paired_exps) && continue
+        sort!(paired_exps; by = e -> get(exp_order, e, typemax(Int)))
+
+        tgt = target === nothing ? q.target_confidence : Float64(target)
+        sc = scale === nothing ? q.scale : scale
+        n = length(paired_exps)
+
+        r1_rescs = Vector{RescaledIDEAEstimate}(undef, n)
+        r2_rescs = Vector{RescaledIDEAEstimate}(undef, n)
+        r1_widths = Vector{Float64}(undef, n)
+        r2_widths = Vector{Float64}(undef, n)
+        r1_bests = Vector{Float64}(undef, n)
+        r2_bests = Vector{Float64}(undef, n)
+
+        for i in 1:n
+            e = paired_exps[i]
+            e1 = idea_four_step_rescale(d1[e]; target = tgt, scale = sc)
+            e2 = idea_four_step_rescale(d2[e]; target = tgt, scale = sc)
+            r1_rescs[i] = e1
+            r2_rescs[i] = e2
+            r1_widths[i] = e1.high - e1.low
+            r2_widths[i] = e2.high - e2.low
+            r1_bests[i] = e1.best
+            r2_bests[i] = e2.best
+        end
+
+        r1_w = mean(r1_widths)
+        r2_w = mean(r2_widths)
+        w_ratio = r1_w > 0.0 ? r2_w / r1_w : 1.0
+        w_comp = 1.0 - w_ratio
+
+        r1_med = median(r1_bests)
+        r2_med = median(r2_bests)
+        med_shift = r2_med - r1_med
+
+        r1_iqr = n >= 2 ?
+            Float64(Statistics.quantile(r1_bests, 0.75)) -
+            Float64(Statistics.quantile(r1_bests, 0.25)) : 0.0
+        r2_iqr = n >= 2 ?
+            Float64(Statistics.quantile(r2_bests, 0.75)) -
+            Float64(Statistics.quantile(r2_bests, 0.25)) : 0.0
+        iqr_ratio = r1_iqr > 0.0 ? r2_iqr / r1_iqr : (r2_iqr == 0.0 ? 1.0 : Inf)
+        iqr_nar = r1_iqr > 0.0 ? (r1_iqr - r2_iqr) / r1_iqr : 0.0
+
+        truth = get(truth_map, q.id, nothing)
+        r1_cov = nothing
+        r2_cov = nothing
+        d_cov = nothing
+        r1_wink = nothing
+        r2_wink = nothing
+        d_wink = nothing
+        if truth !== nothing
+            alpha = 1.0 - tgt
+            c1 = 0
+            c2 = 0
+            w1_sum = 0.0
+            w2_sum = 0.0
+            for i in 1:n
+                e1 = r1_rescs[i]
+                e2 = r2_rescs[i]
+                (e1.low <= truth <= e1.high) && (c1 += 1)
+                (e2.low <= truth <= e2.high) && (c2 += 1)
+                w1_sum += _winkler_interval_score(e1.low, e1.high, truth, alpha)
+                w2_sum += _winkler_interval_score(e2.low, e2.high, truth, alpha)
+            end
+            r1_cov = c1 / n
+            r2_cov = c2 / n
+            d_cov = r2_cov - r1_cov
+            r1_wink = w1_sum / n
+            r2_wink = w2_sum / n
+            d_wink = r2_wink - r1_wink
+        end
+
+        anchor_flag, anchor_exp = _detect_outlier_anchoring(
+            paired_exps, r1_bests, r2_bests, r1_med, r2_med, thresh
+        )
+
+        push!(
+            raw_items,
+            (;
+                qid = q.id, truth, n, tgt, r1_w, r2_w, w_ratio, w_comp,
+                r1_med, r2_med, med_shift, r1_iqr, r2_iqr, iqr_ratio, iqr_nar,
+                r1_cov, r2_cov, d_cov, r1_wink, r2_wink, d_wink,
+                anchor_flag, anchor_exp,
+            )
+        )
+    end
+
+    isempty(raw_items) &&
+        throw(ArgumentError("no questions in workshop \"$(ws.title)\" have paired responses in rounds $r1_num and $r2_num"))
+
+    # Panel-level seed calibration & Winkler deltas
+    seed_r1_covs = Float64[]
+    seed_r2_covs = Float64[]
+    seed_r1_winks = Float64[]
+    seed_r2_winks = Float64[]
+    for item in raw_items
+        if item.truth !== nothing
+            push!(seed_r1_covs, item.r1_cov::Float64)
+            push!(seed_r2_covs, item.r2_cov::Float64)
+            push!(seed_r1_winks, item.r1_wink::Float64)
+            push!(seed_r2_winks, item.r2_wink::Float64)
+        end
+    end
+
+    n_seeds = length(seed_r1_covs)
+    panel_r1_cov = n_seeds > 0 ? mean(seed_r1_covs) : nothing
+    panel_r2_cov = n_seeds > 0 ? mean(seed_r2_covs) : nothing
+    panel_d_cov = n_seeds > 0 ? (panel_r2_cov::Float64 - panel_r1_cov::Float64) : nothing
+    panel_r1_wink = n_seeds > 0 ? mean(seed_r1_winks) : nothing
+    panel_r2_wink = n_seeds > 0 ? mean(seed_r2_winks) : nothing
+    panel_d_wink = n_seeds > 0 ? (panel_r2_wink::Float64 - panel_r1_wink::Float64) : nothing
+
+    panel_seed_improved = if panel_d_cov !== nothing && panel_d_wink !== nothing
+        (panel_d_cov > 0.0 && panel_d_wink <= 0.0) ||
+            (panel_d_cov >= 0.0 && panel_d_wink < -1.0e-12)
+    else
+        false
+    end
+
+    # Pass 2: build per-question QuestionRoundDiagnostic with herding flags
+    q_diags = Vector{QuestionRoundDiagnostic}(undef, length(raw_items))
+    flagged_qs = Symbol[]
+    sum_w_ratio = 0.0
+    sum_w_comp = 0.0
+    sum_abs_shift = 0.0
+    sum_iqr_nar = 0.0
+
+    for (idx, item) in enumerate(raw_items)
+        reasons = Symbol[]
+        sharp_collapse = item.w_comp >= thresh
+        if item.truth !== nothing
+            dc = item.d_cov::Float64
+            dw = item.d_wink::Float64
+            not_improved = (dc < 0.0) || (dw >= 0.0 && dc <= 0.0)
+            if sharp_collapse && not_improved
+                push!(reasons, :sharp_interval_collapse)
+                if dc < 0.0 || dw > 0.0
+                    push!(reasons, :calibration_degradation)
+                end
+            end
+        else
+            if sharp_collapse && !panel_seed_improved
+                push!(reasons, :sharp_interval_collapse)
+            end
+        end
+        if item.anchor_flag
+            push!(reasons, :outlier_anchoring)
+        end
+        is_flagged = !isempty(reasons)
+        is_flagged && push!(flagged_qs, item.qid)
+
+        sum_w_ratio += item.w_ratio
+        sum_w_comp += item.w_comp
+        sum_abs_shift += abs(item.med_shift)
+        sum_iqr_nar += item.iqr_nar
+
+        q_diags[idx] = QuestionRoundDiagnostic(
+            item.qid, item.truth !== nothing, item.truth, item.n, item.tgt,
+            item.r1_w, item.r2_w, item.w_ratio, item.w_comp,
+            item.r1_med, item.r2_med, item.med_shift,
+            item.r1_iqr, item.r2_iqr, item.iqr_ratio, item.iqr_nar,
+            item.r1_cov, item.r2_cov, item.d_cov,
+            item.r1_wink, item.r2_wink, item.d_wink,
+            item.anchor_flag, item.anchor_exp, is_flagged, reasons
+        )
+    end
+
+    nq = length(q_diags)
+    mean_w_ratio = sum_w_ratio / nq
+    mean_w_comp = sum_w_comp / nq
+    mean_abs_shift = sum_abs_shift / nq
+    mean_iqr_nar = sum_iqr_nar / nq
+
+    panel_herding = !isempty(flagged_qs) ||
+        (mean_w_comp >= thresh && !panel_seed_improved)
+
+    return IDEARoundDiagnostics(
+        ws.title, r1_num, r2_num, thresh, nq, n_seeds, q_diags,
+        mean_w_ratio, mean_w_comp, mean_abs_shift, mean_iqr_nar,
+        panel_r1_cov, panel_r2_cov, panel_d_cov,
+        panel_r1_wink, panel_r2_wink, panel_d_wink,
+        length(flagged_qs), flagged_qs, panel_herding
+    )
+end

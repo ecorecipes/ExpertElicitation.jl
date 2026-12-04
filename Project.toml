@@ -1,6 +1,6 @@
 name = "ExpertElicitation"
 uuid = "9c78b49a-bc65-4265-a875-57edaa317240"
-version = "0.1.2"
+version = "0.1.3"
 authors = ["Simon Frost <sdwfrost@gmail.com>"]
 
 [deps]

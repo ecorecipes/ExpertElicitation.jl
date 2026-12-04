@@ -16,22 +16,32 @@ multi-criteria weight elicitation in Julia 1.13 for the `ecorecipes` ecosystem.
   [`MCModel`](@ref), [`mc_data`](@ref), [`mc_stoc`](@ref) (with LHS and truncation),
   [`mc_probtree`](@ref), [`mc_apply`](@ref), Iman–Conover (1982) [`cor_nodes`](@ref),
   [`mc_summary`](@ref), [`mc_ecdf_envelope`](@ref), [`mc_prob`](@ref),
-  [`tornado_variability`](@ref), [`tornado_uncertainty`](@ref), and
-  [`mc_to_sample_belief`](@ref).
+  [`tornado_variability`](@ref), [`tornado_uncertainty`](@ref),
+  [`MCSensitivityVOI`](@ref), and one-call `DecisionAnalysis.jl` bridges
+  ([`mc_to_sample_belief`](@ref), [`mc_decision_problem`](@ref),
+  [`mc_guardrail_audit`](@ref), [`mc_evsi`](@ref), [`mc_sensitivity_vs_voi`](@ref)).
+- **Conditional-quantile elicitation & proxy-taxon transfer-bias shifts**:
+  [`ConditionalQuantileJudgement`](@ref), [`ConditionalElicitationModel`](@ref),
+  [`fit_conditional_quantiles`](@ref), [`conditional_quantile`](@ref),
+  [`sample_conditional`](@ref), [`ProxyTransferShift`](@ref),
+  [`TransferBiasEnvelope`](@ref), [`apply_transfer_bias`](@ref),
+  [`sample_transfer_draws`](@ref), and [`transfer_to_credal_set`](@ref).
 - **Individual distribution fitting & IDEA protocol**: [`QuantileJudgement`](@ref),
   [`RouletteJudgement`](@ref), [`fit_elicited_distribution`](@ref) (matching
   `SHELF::fitdist`), closed-form Modified Beta-PERT ([`fit_beta_pert`](@ref)), and
   Hemming et al. (2018) four-step [`IDEAEstimate`](@ref), [`idea_four_step_rescale`](@ref),
   and [`idea_aggregate`](@ref).
-- **IDEA / SHELF workshops, facilitator feedback, calibration scoring & I/O**:
+- **IDEA / SHELF workshops, facilitator feedback, calibration scoring, herding diagnostics & I/O**:
   [`ElicitationWorkshop`](@ref), [`ElicitationQuestion`](@ref), [`ExpertProfile`](@ref),
   [`record_response!`](@ref), RFC-4180 CSV / dual-version JSON / `Tables.jl` I/O
   ([`write_idea_template_csv`](@ref), [`import_idea_csv!`](@ref),
   [`write_workshop_json`](@ref), [`read_workshop_json`](@ref),
   [`idea_estimates_from_table`](@ref)), anonymised Round 1 → Round 2 discussion handouts
-  ([`facilitator_feedback_report`](@ref), [`render_feedback_markdown`](@ref)), and Hemming
+  ([`facilitator_feedback_report`](@ref), [`render_feedback_markdown`](@ref)), Hemming
   et al. (2018) *PLOS ONE* Winkler/Cooke calibration scoring & performance-weighted IDEA
-  ([`score_idea_panel`](@ref), [`IDEAScorecard`](@ref)).
+  ([`score_idea_panel`](@ref), [`IDEAScorecard`](@ref)), and behavioral convergence &
+  herding diagnostics ([`QuestionRoundDiagnostic`](@ref), [`IDEARoundDiagnostics`](@ref),
+  [`idea_round_diagnostics`](@ref)).
 - **Cooke's Classical Model**: [`SeedQuestion`](@ref), [`TargetQuestion`](@ref),
   [`ExpertAssessment`](@ref), [`cooke_calibration_score`](@ref),
   [`cooke_information_score`](@ref), [`cooke_classical_model`](@ref) (global-weight,

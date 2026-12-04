@@ -42,3 +42,11 @@ IDEATargetComparison
 IDEAScorecard
 score_idea_panel
 ```
+
+## Round 1 → Round 2 Behavioral Convergence & Herding Diagnostics
+
+```@docs
+QuestionRoundDiagnostic
+IDEARoundDiagnostics
+idea_round_diagnostics
+```

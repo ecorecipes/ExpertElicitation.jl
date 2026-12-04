@@ -36,3 +36,22 @@ fit_split_normal
 EmpiricalContinuous
 EmpiricalDiscrete
 ```
+
+## Conditional-Quantile Elicitation
+
+```@docs
+ConditionalQuantileJudgement
+ConditionalElicitationModel
+fit_conditional_quantiles
+conditional_quantile
+sample_conditional
+```
+
+## Asymmetric Proxy-Taxon Transfer-Bias Shifts
+
+```@docs
+ProxyTransferShift
+TransferBiasEnvelope
+apply_transfer_bias
+sample_transfer_draws
+```

@@ -1,11 +1,16 @@
 module ExpertElicitationDecisionAnalysisExt
 
-using DecisionAnalysis: DecisionAnalysis, AdditiveUtility, CredalSet, SampleBelief
+using DecisionAnalysis: DecisionAnalysis, AbstractRegression, AbstractStudyDesign,
+    AdditiveUtility, ChanceGuardrail, CredalSet, DecisionProblem, FiniteBelief,
+    GaussianApproximation, ImportanceSampling, PayoffTable, SampleAverage, SampleBelief,
+    SummaryStatistics, enbs, evpi, evppi, evsi, guardrail_audit, state_labels
 using Distributions: Distributions
 using EcologicalInterfaces: parameter_draws
 using ExpertElicitation: ExpertElicitation, AHPGroupResult, AHPResult, ElicitedPrior,
-    FittedElicitation, LinearPool, LogarithmicPool, MCDAWeightResult,
-    MCModel, MCNode, MedianPool, mc_prob, ndunc, ndvar, nvariates
+    FittedElicitation, LinearPool, LogarithmicPool, MCDAWeightResult, MCModel, MCNode,
+    MCSensitivityVOI, MedianPool, ProxyTransferShift, TransferBiasEnvelope,
+    _PriorityInversion, _SensVOIRow, apply_transfer_bias, mc_prob, ndunc, ndvar, nvariates,
+    tornado_uncertainty, tornado_variability
 using Random: AbstractRNG, Xoshiro
 using Statistics: Statistics, mean, median, std, var
 
@@ -498,6 +503,469 @@ function _mc_to_sample_belief(
         Int(variate), true
     )
     return SampleBelief(NamedTuple{(Symbol(name),)}((col,)))
+end
+
+function _transfer_to_credal_set(
+        env::TransferBiasEnvelope,
+        grid::AbstractVector{<:Real};
+        state_labels::Union{Nothing, AbstractVector} = nothing,
+        method::Symbol = :auto,
+        absorb_tails::Bool = true
+    )
+    return _experts_to_credal_set(
+        env.distributions, grid; state_labels, method, absorb_tails
+    )
+end
+
+function _transfer_to_credal_set(
+        dist,
+        shift::ProxyTransferShift,
+        grid::AbstractVector{<:Real};
+        n_grid::Integer = 5,
+        state_labels::Union{Nothing, AbstractVector} = nothing,
+        method::Symbol = :auto,
+        absorb_tails::Bool = true
+    )
+    env = apply_transfer_bias(dist, shift; n_grid)
+    return _transfer_to_credal_set(env, grid; state_labels, method, absorb_tails)
+end
+
+function _infer_shared_nsu(nodes::AbstractVector{MCNode})
+    nsu = 1
+    for nd in nodes
+        su = ndunc(nd)
+        if su > 1
+            if nsu == 1
+                nsu = su
+            elseif nsu != su
+                throw(DimensionMismatch("incompatible epistemic uncertainty dimensions ($nsu vs $su)"))
+            end
+        end
+    end
+    return nsu
+end
+
+function _collect_named_nodes(nt::NamedTuple, label::AbstractString)
+    isempty(nt) && throw(ArgumentError("$label must contain at least 1 named MCNode"))
+    ks = collect(Symbol, keys(nt))
+    nds = Vector{MCNode}(undef, length(ks))
+    for i in eachindex(ks)
+        v = getproperty(nt, ks[i])
+        v isa MCNode ||
+            throw(ArgumentError("$label.$(ks[i]) must be an MCNode, got $(typeof(v))"))
+        nds[i] = v
+    end
+    return ks, nds
+end
+
+function _mc_decision_problem(
+        mc_outcomes::NamedTuple,
+        u_nodes::NamedTuple;
+        baseline::Union{Nothing, Symbol, AbstractString} = nothing,
+        variate::Integer = 1
+    )
+    vi = Int(variate)
+    actions, out_nodes = _collect_named_nodes(mc_outcomes, "mc_outcomes")
+    u_keys, u_node_vec = _collect_named_nodes(u_nodes, "u_nodes")
+
+    all_nodes = vcat(out_nodes, u_node_vec)
+    nsu = _infer_shared_nsu(all_nodes)
+    for nd in all_nodes
+        (1 <= vi <= nvariates(nd)) ||
+            throw(ArgumentError("variate must lie in 1:$(nvariates(nd)), got $variate"))
+    end
+
+    na = length(actions)
+    eu_mat = Matrix{Float64}(undef, na, nsu)
+    all_multi_v = all(nd -> ndvar(nd) >= 2, out_nodes)
+    se_mat = all_multi_v ? Matrix{Float64}(undef, na, nsu) : nothing
+    rep_mat = all_multi_v ? Matrix{Int}(undef, na, nsu) : nothing
+
+    for a in 1:na
+        nd = out_nodes[a]
+        sv = ndvar(nd)
+        su = ndunc(nd)
+        for u in 1:nsu
+            ju = su == 1 ? 1 : u
+            if sv == 1
+                eu_mat[a, u] = Float64(nd.data[1, ju, vi])
+            else
+                col = Float64[Float64(nd.data[i, ju, vi]) for i in 1:sv]
+                eu_mat[a, u] = mean(col)
+                if se_mat !== nothing && rep_mat !== nothing
+                    se_mat[a, u] = std(col) / sqrt(Float64(sv))
+                    rep_mat[a, u] = sv
+                end
+            end
+        end
+    end
+
+    u_cols = Tuple(
+        _collapse_mc_node_to_u(u_node_vec[k], nsu, :mean, nothing, nothing, :gt, vi, false)
+            for k in eachindex(u_keys)
+    )
+    belief = SampleBelief(NamedTuple{Tuple(u_keys)}(u_cols))
+    payoff = PayoffTable(
+        actions, state_labels(belief), eu_mat;
+        standard_errors = se_mat, replicates = rep_mat
+    )
+    problem = DecisionProblem(payoff, belief; baseline)
+    return (; problem, belief, expected_utilities_by_u = eu_mat)
+end
+
+function _mc_guardrail_audit(
+        mc_obs::NamedTuple,
+        mc_resilience::NamedTuple,
+        thresholds::NamedTuple,
+        min_probs::NamedTuple;
+        baseline::Union{Nothing, Symbol, AbstractString} = nothing,
+        lim::AbstractVector{<:Real} = [0.025, 0.975],
+        variate::Integer = 1,
+        optimizer = nothing
+    )
+    vi = Int(variate)
+    actions, obs_nodes = _collect_named_nodes(mc_obs, "mc_obs")
+    isempty(mc_resilience) &&
+        throw(ArgumentError("mc_resilience must contain at least 1 guardrail or action node"))
+
+    res_vals = collect(values(mc_resilience))
+    gnames = Symbol[]
+    res_groups = Vector{Vector{MCNode}}()
+
+    if all(v -> v isa NamedTuple, res_vals)
+        gnames = collect(Symbol, keys(mc_resilience))
+        for g in gnames
+            hasproperty(thresholds, g) ||
+                throw(ArgumentError("thresholds is missing guardrail :$g"))
+            hasproperty(min_probs, g) ||
+                throw(ArgumentError("min_probs is missing guardrail :$g"))
+        end
+        for k in keys(thresholds)
+            hasproperty(mc_resilience, k) ||
+                throw(ArgumentError("thresholds contains unknown guardrail :$k"))
+        end
+        for k in keys(min_probs)
+            hasproperty(mc_resilience, k) ||
+                throw(ArgumentError("min_probs contains unknown guardrail :$k"))
+        end
+        for g in gnames
+            sub = getproperty(mc_resilience, g)::NamedTuple
+            length(sub) == length(actions) ||
+                throw(ArgumentError("mc_resilience.$g must have the same actions as mc_obs ($actions)"))
+            g_nodes = Vector{MCNode}(undef, length(actions))
+            for (ai, act) in enumerate(actions)
+                hasproperty(sub, act) ||
+                    throw(ArgumentError("mc_resilience.$g is missing action :$act"))
+                nd = getproperty(sub, act)
+                nd isa MCNode ||
+                    throw(ArgumentError("mc_resilience.$g.$act must be an MCNode, got $(typeof(nd))"))
+                g_nodes[ai] = nd
+            end
+            push!(res_groups, g_nodes)
+        end
+    elseif all(v -> v isa MCNode, res_vals)
+        length(mc_resilience) == length(actions) ||
+            throw(ArgumentError("flat mc_resilience must have the same actions as mc_obs ($actions)"))
+        (length(thresholds) == 1 && length(min_probs) == 1 && keys(thresholds) == keys(min_probs)) ||
+            throw(ArgumentError("flat action-keyed mc_resilience requires single-entry thresholds and min_probs with matching guardrail name"))
+        gnames = Symbol[first(keys(thresholds))]
+        g_nodes = Vector{MCNode}(undef, length(actions))
+        for (ai, act) in enumerate(actions)
+            hasproperty(mc_resilience, act) ||
+                throw(ArgumentError("mc_resilience is missing action :$act"))
+            g_nodes[ai] = getproperty(mc_resilience, act)::MCNode
+        end
+        push!(res_groups, g_nodes)
+    else
+        throw(ArgumentError("mc_resilience must be a NamedTuple of action-keyed NamedTuples of MCNodes or a flat action-keyed NamedTuple of MCNodes"))
+    end
+
+    all_nodes = copy(obs_nodes)
+    for grp in res_groups
+        append!(all_nodes, grp)
+    end
+    nsu = _infer_shared_nsu(all_nodes)
+    for nd in all_nodes
+        (1 <= vi <= nvariates(nd)) ||
+            throw(ArgumentError("variate must lie in 1:$(nvariates(nd)), got $variate"))
+    end
+
+    na = length(actions)
+    states = Symbol[Symbol(:s, u) for u in 1:nsu]
+    probs = fill(1.0 / nsu, nsu)
+    belief = FiniteBelief(states, probs)
+
+    Q_obs = Matrix{Float64}(undef, na, nsu)
+    for a in 1:na
+        nd = obs_nodes[a]
+        sv = ndvar(nd)
+        su = ndunc(nd)
+        for u in 1:nsu
+            ju = su == 1 ? 1 : u
+            s_acc = 0.0
+            @inbounds for i in 1:sv
+                s_acc += Float64(nd.data[i, ju, vi])
+            end
+            Q_obs[a, u] = s_acc / sv
+        end
+    end
+    primary_payoff = PayoffTable(actions, states, Q_obs)
+    problem = DecisionProblem(primary_payoff, belief; baseline)
+
+    m = length(gnames)
+    guardrails = Vector{ChanceGuardrail{Float64}}(undef, m)
+    env_per_group = Vector{NamedTuple}(undef, m)
+    act_tuple = Tuple(actions)
+
+    for k in 1:m
+        g = gnames[k]
+        τ = Float64(getproperty(thresholds, g))
+        c = Float64(getproperty(min_probs, g))
+        grp = res_groups[k]
+        R_mat = Matrix{Float64}(undef, na, nsu)
+        act_envs = Vector{Any}(undef, na)
+        for a in 1:na
+            nd = grp[a]
+            sv = ndvar(nd)
+            su = ndunc(nd)
+            for u in 1:nsu
+                ju = su == 1 ? 1 : u
+                s_acc = 0.0
+                @inbounds for i in 1:sv
+                    s_acc += Float64(nd.data[i, ju, vi])
+                end
+                R_mat[a, u] = s_acc / sv
+            end
+            act_envs[a] = mc_prob(nd, τ; direction = :lt, lim, variate = vi)
+        end
+        guardrails[k] = ChanceGuardrail(g, PayoffTable(actions, states, R_mat), τ, c)
+        env_per_group[k] = NamedTuple{act_tuple}(Tuple(act_envs))
+    end
+
+    failure_envelopes = NamedTuple{Tuple(gnames)}(Tuple(env_per_group))
+    audit = guardrail_audit(problem, guardrails; baseline, optimizer)
+    return (; audit, problem, guardrails, failure_envelopes)
+end
+
+function _mc_evsi(
+        mc_outcomes::NamedTuple,
+        u_nodes::NamedTuple,
+        design;
+        method = nothing,
+        baseline::Union{Nothing, Symbol, AbstractString} = nothing,
+        rng::AbstractRNG = Xoshiro(2026),
+        cost::Real = 0.0,
+        population::Real = 1.0,
+        datasets::Union{Nothing, Integer} = nothing,
+        variate::Integer = 1
+    )
+    dp = _mc_decision_problem(mc_outcomes, u_nodes; baseline, variate)
+    seed = Int(mod(rand(rng, UInt64), UInt64(typemax(Int) - 1)) + UInt64(1))
+
+    study = if design isa Union{ImportanceSampling, SummaryStatistics, GaussianApproximation}
+        design
+    elseif design isa AbstractStudyDesign
+        if method === nothing || method === :importance_sampling ||
+                method === ImportanceSampling
+            ImportanceSampling(dp.belief, design; seed, datasets)
+        elseif method === :summary_statistics || method === SummaryStatistics
+            SummaryStatistics(dp.belief, design; seed)
+        elseif method isa AbstractRegression
+            SummaryStatistics(dp.belief, design; seed, regression = method)
+        else
+            throw(ArgumentError("method must be nothing, :importance_sampling, :summary_statistics, or a DecisionAnalysis.AbstractRegression, got $(repr(method))"))
+        end
+    else
+        throw(ArgumentError("design must be a DecisionAnalysis.AbstractStudyDesign, ImportanceSampling, SummaryStatistics, or GaussianApproximation, got $(typeof(design))"))
+    end
+
+    evsi_est = evsi(dp.problem, study; seed)
+    enbs_est = enbs(evsi_est; cost, population)
+    evpi_est = evpi(dp.problem, SampleAverage(); seed)
+    return (;
+        evsi = evsi_est,
+        enbs = enbs_est,
+        evpi = evpi_est,
+        problem = dp.problem,
+        belief = dp.belief,
+        study = study,
+        cost = Float64(cost),
+        population = Float64(population),
+    )
+end
+
+function _mc_sensitivity_vs_voi(
+        mc_outcomes::NamedTuple,
+        v_nodes::NamedTuple,
+        u_nodes::NamedTuple;
+        focal_action::Union{Symbol, AbstractString} = first(keys(mc_outcomes)),
+        method = nothing,
+        baseline::Union{Nothing, Symbol, AbstractString} = nothing,
+        lim::AbstractVector{<:Real} = [0.025, 0.975],
+        variate::Integer = 1
+    )
+    focal_sym = Symbol(focal_action)
+    hasproperty(mc_outcomes, focal_sym) ||
+        throw(ArgumentError("focal_action :$focal_sym is not among mc_outcomes actions $(collect(keys(mc_outcomes)))"))
+
+    u_keys, u_node_vec = _collect_named_nodes(u_nodes, "u_nodes")
+    v_keys = collect(Symbol, keys(v_nodes))
+    v_node_vec = Vector{MCNode}(undef, length(v_keys))
+    u_set = Set{Symbol}(u_keys)
+    for i in eachindex(v_keys)
+        vk = v_keys[i]
+        vk in u_set &&
+            throw(ArgumentError("parameter :$vk appears in both v_nodes and u_nodes"))
+        nd = getproperty(v_nodes, vk)
+        nd isa MCNode ||
+            throw(ArgumentError("v_nodes.$vk must be an MCNode, got $(typeof(nd))"))
+        (nd.type === :V || nd.type === :VU) ||
+            throw(ArgumentError("v_nodes.$vk must be a :V or :VU node, got :$(nd.type)"))
+        v_node_vec[i] = nd
+    end
+    for i in eachindex(u_keys)
+        nd = u_node_vec[i]
+        (nd.type === :U || nd.type === :VU) ||
+            throw(ArgumentError("u_nodes.$(u_keys[i]) must be a :U or :VU node, got :$(nd.type)"))
+    end
+
+    dp = _mc_decision_problem(mc_outcomes, u_nodes; baseline, variate)
+    evpi_est = evpi(dp.problem, SampleAverage())
+    evpi_val = max(0.0, Float64(evpi_est.value))
+
+    focal_nd = getproperty(mc_outcomes, focal_sym)::MCNode
+    out_key = :__mc_focal_outcome__
+
+    tornado_v = if isempty(v_keys)
+        nothing
+    else
+        mv_names = vcat(v_keys, Symbol[out_key])
+        mv_nodes = vcat(v_node_vec, MCNode[focal_nd])
+        model_v = MCModel(mv_names, mv_nodes)
+        tornado_variability(model_v, out_key; inputs = v_keys, method = :spearman, lim)
+    end
+
+    mu_names = vcat(u_keys, Symbol[out_key])
+    mu_nodes = vcat(u_node_vec, MCNode[focal_nd])
+    model_u = MCModel(mu_names, mu_nodes)
+    tornado_u = tornado_uncertainty(
+        model_u, out_key; inputs = u_keys, probs = Float64[],
+        include_mean = true, method = :spearman
+    )
+
+    # Index tornado correlations by parameter name
+    v_idx_map = Dict{Symbol, Int}()
+    if tornado_v !== nothing
+        for (i, nm) in enumerate(tornado_v.inputs)
+            v_idx_map[nm] = i
+        end
+    end
+    u_idx_map = Dict{Symbol, Int}()
+    for (i, nm) in enumerate(tornado_u.inputs)
+        u_idx_map[nm] = i
+    end
+
+    n_tot = length(v_keys) + length(u_keys)
+    params = Vector{Symbol}(undef, n_tot)
+    dims = Vector{Symbol}(undef, n_tot)
+    r_vals = Vector{Float64}(undef, n_tot)
+    r_lo = Vector{Float64}(undef, n_tot)
+    r_hi = Vector{Float64}(undef, n_tot)
+    evppis = Vector{Float64}(undef, n_tot)
+    evppi_ses = Vector{Float64}(undef, n_tot)
+    shares = Vector{Float64}(undef, n_tot)
+
+    pos = 0
+    if tornado_v !== nothing
+        for vk in v_keys
+            pos += 1
+            ti = v_idx_map[vk]
+            params[pos] = vk
+            dims[pos] = :V
+            r_vals[pos] = tornado_v.median[ti]
+            r_lo[pos] = tornado_v.lower[ti]
+            r_hi[pos] = tornado_v.upper[ti]
+            evppis[pos] = 0.0
+            evppi_ses[pos] = 0.0
+            shares[pos] = 0.0
+        end
+    end
+
+    used_method = :auto
+    for uk in u_keys
+        pos += 1
+        ti = u_idx_map[uk]
+        r_u = tornado_u.correlations[ti, 1]
+        e_u = method === nothing ? evppi(dp.problem, uk) : evppi(dp.problem, uk, method)
+        used_method = e_u.method
+        ev_v = max(0.0, Float64(e_u.value))
+        params[pos] = uk
+        dims[pos] = :U
+        r_vals[pos] = r_u
+        r_lo[pos] = r_u
+        r_hi[pos] = r_u
+        evppis[pos] = ev_v
+        evppi_ses[pos] = e_u.standard_error
+        shares[pos] = evpi_val > 0.0 ? ev_v / evpi_val : 0.0
+    end
+
+    abs_r = Float64[abs(r) for r in r_vals]
+    sens_ord = sortperm(1:n_tot; by = i -> (-abs_r[i], -evppis[i], params[i]))
+    voi_ord = sortperm(1:n_tot; by = i -> (-evppis[i], -abs_r[i], params[i]))
+
+    sens_rank = Vector{Int}(undef, n_tot)
+    voi_rank = Vector{Int}(undef, n_tot)
+    for rk in 1:n_tot
+        sens_rank[sens_ord[rk]] = rk
+        voi_rank[voi_ord[rk]] = rk
+    end
+
+    rows = Vector{_SensVOIRow}(undef, n_tot)
+    for (idx, i) in enumerate(voi_ord)
+        rows[idx] = (;
+            parameter = params[i],
+            dimension = dims[i],
+            spearman_r = r_vals[i],
+            abs_spearman_r = abs_r[i],
+            spearman_lower = r_lo[i],
+            spearman_upper = r_hi[i],
+            evppi = evppis[i],
+            evppi_se = evppi_ses[i],
+            evppi_share = shares[i],
+            sensitivity_rank = sens_rank[i],
+            voi_rank = voi_rank[i],
+            rank_shift = sens_rank[i] - voi_rank[i],
+        )
+    end
+
+    inversions = _PriorityInversion[]
+    sens_tol = 1.0e-12
+    evppi_tol = max(1.0e-12, 1.0e-6 * max(evpi_val, 1.0))
+    for i in 1:n_tot, j in 1:n_tot
+        i == j && continue
+        ri = rows[i]
+        rj = rows[j]
+        if ri.abs_spearman_r > rj.abs_spearman_r + sens_tol &&
+                rj.evppi > ri.evppi + evppi_tol
+            kind = (ri.dimension === :V && rj.dimension === :U) ?
+                :aleatory_vs_epistemic : :epistemic_rank_reversal
+            push!(
+                inversions,
+                (;
+                    higher_sensitivity = ri.parameter,
+                    higher_voi = rj.parameter,
+                    sens_diff = ri.abs_spearman_r - rj.abs_spearman_r,
+                    evppi_diff = rj.evppi - ri.evppi,
+                    kind,
+                )
+            )
+        end
+    end
+
+    return MCSensitivityVOI(
+        focal_sym, evpi_val, evpi_est.standard_error, used_method,
+        rows, inversions, !isempty(inversions), tornado_v, tornado_u
+    )
 end
 
 end # module ExpertElicitationDecisionAnalysisExt

@@ -1449,3 +1449,61 @@ function tornado_uncertainty(
         include_mean, corr_mat[ord, :]
     )
 end
+
+const _SensVOIRow = @NamedTuple{
+    parameter::Symbol,
+    dimension::Symbol,
+    spearman_r::Float64,
+    abs_spearman_r::Float64,
+    spearman_lower::Float64,
+    spearman_upper::Float64,
+    evppi::Float64,
+    evppi_se::Float64,
+    evppi_share::Float64,
+    sensitivity_rank::Int,
+    voi_rank::Int,
+    rank_shift::Int,
+}
+
+const _PriorityInversion = @NamedTuple{
+    higher_sensitivity::Symbol,
+    higher_voi::Symbol,
+    sens_diff::Float64,
+    evppi_diff::Float64,
+    kind::Symbol,
+}
+
+"""
+    MCSensitivityVOI
+
+`Tables.jl`-compatible diagnostic comparison of two-dimensional Monte Carlo sensitivity
+analysis ([`tornado_variability`](@ref) for aleatory `V` inputs, [`tornado_uncertainty`](@ref)
+for epistemic `U` inputs) against continuous epistemic Expected Value of Partial Perfect
+Information (EVPPI), produced by [`mc_sensitivity_vs_voi`](@ref).
+
+Fields:
+- `focal_action::Symbol`: action whose 2D-MC outcome was used for tornado correlations.
+- `evpi::Float64`, `evpi_se::Float64`: overall epistemic EVPI and its Monte Carlo SE.
+- `method::Symbol`: `DecisionAnalysis.jl` EVPPI estimator name.
+- `rows::Vector`: per-parameter summary rows containing `parameter`, `dimension` (`:V` or
+  `:U`), `spearman_r`, `abs_spearman_r`, `spearman_lower`, `spearman_upper`, `evppi` (`0.0`
+  for `:V` nodes), `evppi_se`, `evppi_share`, `sensitivity_rank`, `voi_rank`, and
+  `rank_shift = sensitivity_rank - voi_rank`.
+- `priority_inversions::Vector`: detected pairs `(higher_sensitivity, higher_voi, sens_diff,
+  evppi_diff, kind)` where sensitivity rank strictly reverses VOI priority
+  (`:aleatory_vs_epistemic` or `:epistemic_rank_reversal`).
+- `has_priority_inversion::Bool`: `true` iff `!isempty(priority_inversions)`.
+- `tornado_v::Union{Nothing, TornadoResult}`: underlying variability tornado result.
+- `tornado_u::TornadoUncertaintyResult`: underlying uncertainty tornado result.
+"""
+struct MCSensitivityVOI
+    focal_action::Symbol
+    evpi::Float64
+    evpi_se::Float64
+    method::Symbol
+    rows::Vector{_SensVOIRow}
+    priority_inversions::Vector{_PriorityInversion}
+    has_priority_inversion::Bool
+    tornado_v::Union{Nothing, TornadoResult}
+    tornado_u::TornadoUncertaintyResult
+end

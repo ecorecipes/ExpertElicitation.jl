@@ -17,14 +17,22 @@ Provides:
   [`mc_probtree`](@ref), [`mc_apply`](@ref), Iman–Conover (1982) [`cor_nodes`](@ref),
   [`mc_summary`](@ref) ([`MCSummary`](@ref)), [`mc_ecdf_envelope`](@ref),
   [`mc_prob`](@ref), [`tornado_variability`](@ref) ([`TornadoResult`](@ref)),
-  [`tornado_uncertainty`](@ref) ([`TornadoUncertaintyResult`](@ref)), and
-  [`mc_to_sample_belief`](@ref).
+  [`tornado_uncertainty`](@ref) ([`TornadoUncertaintyResult`](@ref)),
+  [`MCSensitivityVOI`](@ref), and one-call `DecisionAnalysis.jl` bridges
+  ([`mc_to_sample_belief`](@ref), [`mc_decision_problem`](@ref),
+  [`mc_guardrail_audit`](@ref), [`mc_evsi`](@ref), [`mc_sensitivity_vs_voi`](@ref)).
+- **Conditional-quantile elicitation & proxy-taxon transfer-bias shifts**:
+  [`ConditionalQuantileJudgement`](@ref), [`ConditionalElicitationModel`](@ref),
+  [`fit_conditional_quantiles`](@ref), [`conditional_quantile`](@ref),
+  [`sample_conditional`](@ref), [`ProxyTransferShift`](@ref),
+  [`TransferBiasEnvelope`](@ref), [`apply_transfer_bias`](@ref),
+  [`sample_transfer_draws`](@ref), and [`transfer_to_credal_set`](@ref).
 - **Individual distribution fitting (SHELF & IDEA)**: [`QuantileJudgement`](@ref),
   [`RouletteJudgement`](@ref), [`roulette_to_quantiles`](@ref),
   [`fit_elicited_distribution`](@ref), closed-form [`fit_beta_pert`](@ref), and Hemming
   et al. (2018) four-step [`IDEAEstimate`](@ref), [`idea_four_step_rescale`](@ref), and
   [`idea_aggregate`](@ref).
-- **IDEA / SHELF workshop collection, feedback & calibration scoring**:
+- **IDEA / SHELF workshop collection, feedback, calibration scoring & herding diagnostics**:
   [`ElicitationQuestion`](@ref), [`ExpertProfile`](@ref), [`ElicitationWorkshop`](@ref),
   [`record_response!`](@ref), [`workshop_responses`](@ref), RFC-4180 CSV / dual-version
   JSON / `Tables.jl` I/O ([`write_idea_template_csv`](@ref),
@@ -32,10 +40,12 @@ Provides:
   [`write_idea_responses_csv`](@ref), [`write_workshop_json`](@ref),
   [`read_workshop_json`](@ref), [`idea_estimates_from_table`](@ref)), Round 1 → Round 2
   facilitator feedback ([`WorkshopFeedbackReport`](@ref),
-  [`facilitator_feedback_report`](@ref), [`render_feedback_markdown`](@ref)), and Hemming
+  [`facilitator_feedback_report`](@ref), [`render_feedback_markdown`](@ref)), Hemming
   et al. (2018) *PLOS ONE* calibration & performance-weighted IDEA scoring
   ([`ExpertIDEAScore`](@ref), [`IDEATargetComparison`](@ref), [`IDEAScorecard`](@ref),
-  [`score_idea_panel`](@ref)).
+  [`score_idea_panel`](@ref)), and Round 1 → Round 2 behavioral convergence & herding
+  diagnostics ([`QuestionRoundDiagnostic`](@ref), [`IDEARoundDiagnostics`](@ref),
+  [`idea_round_diagnostics`](@ref)).
 - **Cooke's Classical Model (Cooke 1991)**: [`SeedQuestion`](@ref),
   [`TargetQuestion`](@ref), [`ExpertAssessment`](@ref), [`cooke_calibration_score`](@ref),
   [`cooke_information_score`](@ref), [`cooke_classical_model`](@ref), and leave-one-seed-out
@@ -80,10 +90,16 @@ export PERT, ModifiedPERT, Metalog, BoundedKumaraswamy, Trapezoidal, BoundedLogi
 export fit_pert_quantiles, is_feasible_metalog, fit_metalog, fit_split_normal
 
 # Two-dimensional (second-order) Monte Carlo (CRAN mc2d)
-export MCNode, MCModel, MCSummary, TornadoResult, TornadoUncertaintyResult
+export MCNode, MCModel, MCSummary, TornadoResult, TornadoUncertaintyResult, MCSensitivityVOI
 export mc_type, mc_dims, ndvar, ndunc, nvariates
 export mc_data, mc_stoc, mc_probtree, mc_apply, cor_nodes
 export mc_summary, mc_ecdf_envelope, mc_prob, tornado_variability, tornado_uncertainty
+
+# Conditional-quantile elicitation & asymmetric proxy-taxon transfer-bias shifts
+export ConditionalQuantileJudgement, ConditionalElicitationModel
+export fit_conditional_quantiles, conditional_quantile, sample_conditional
+export ProxyTransferShift, TransferBiasEnvelope
+export apply_transfer_bias, sample_transfer_draws
 
 # Individual distribution fitting & IDEA four-step protocol
 export QuantileJudgement, RouletteJudgement, FittedElicitation, IDEAEstimate,
@@ -91,13 +107,15 @@ export QuantileJudgement, RouletteJudgement, FittedElicitation, IDEAEstimate,
 export roulette_to_quantiles, fit_elicited_distribution, fit_beta_pert,
     idea_four_step_rescale, idea_aggregate
 
-# IDEA / SHELF workshop collection, facilitator feedback, calibration scoring & I/O
+# IDEA / SHELF workshop collection, facilitator feedback, calibration scoring, herding & I/O
 export ElicitationQuestion, ExpertProfile, ElicitationWorkshop, WorkshopFeedbackReport,
-    ExpertIDEAScore, IDEATargetComparison, IDEAScorecard
+    ExpertIDEAScore, IDEATargetComparison, IDEAScorecard,
+    QuestionRoundDiagnostic, IDEARoundDiagnostics
 export record_response!, workshop_responses, write_idea_template_csv,
     read_idea_responses_csv, import_idea_csv!, write_idea_responses_csv,
     write_workshop_json, read_workshop_json, idea_estimates_from_table,
-    facilitator_feedback_report, render_feedback_markdown, score_idea_panel
+    facilitator_feedback_report, render_feedback_markdown, score_idea_panel,
+    idea_round_diagnostics
 
 # Cooke's Classical Model
 export SeedQuestion, TargetQuestion, ExpertAssessment, CookeAlphaTrace, CookeResult,
@@ -123,7 +141,8 @@ export ahp_weights, ahp_group_weights, swing_weights, smart_weights
 # Ecosystem adapters & weak-dependency extension stubs
 export ElicitedPrior
 export experts_to_credal_set, elicited_sample_belief, elicited_additive_utility,
-    mc_to_sample_belief, elicited_cpt_to_factor, bind_elicited_cpt,
+    mc_to_sample_belief, transfer_to_credal_set, mc_decision_problem, mc_guardrail_audit,
+    mc_evsi, mc_sensitivity_vs_voi, elicited_cpt_to_factor, bind_elicited_cpt,
     check_bn_cpt_compatibility, elicitation_coarsening_bound
 
 include("errors.jl")
@@ -135,6 +154,8 @@ include("cpt.jl")
 include("mcda_weights.jl")
 include("workshop.jl")
 include("mc2d.jl")
+include("conditional.jl")
+include("transfer.jl")
 include("interfaces.jl")
 
 end # module ExpertElicitation

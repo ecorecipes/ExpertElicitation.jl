@@ -215,6 +215,140 @@ function mc_to_sample_belief(args...; kwargs...)
 end
 
 """
+    transfer_to_credal_set(env::TransferBiasEnvelope, grid; state_labels=nothing,
+                           method=:auto, absorb_tails=true)
+    transfer_to_credal_set(dist, shift::ProxyTransferShift, grid; n_grid=5,
+                           state_labels=nothing, method=:auto, absorb_tails=true)
+
+Discretise all shifted-and-inflated target-taxon distributions in a
+[`TransferBiasEnvelope`](@ref) (or built directly from `dist` and a
+[`ProxyTransferShift`](@ref)) onto `grid` and return a `DecisionAnalysis.CredalSet` whose
+generating points span the asymmetric proxy-taxon transfer-bias envelope.
+
+Requires `using DecisionAnalysis` (extension `ExpertElicitationDecisionAnalysisExt`).
+"""
+function transfer_to_credal_set(args...; kwargs...)
+    ext = Base.get_extension(ExpertElicitation, :ExpertElicitationDecisionAnalysisExt)
+    ext === nothing &&
+        throw(MissingElicitationExtensionError(:transfer_to_credal_set, :DecisionAnalysis))
+    return ext._transfer_to_credal_set(args...; kwargs...)
+end
+
+"""
+    mc_decision_problem(mc_outcomes::NamedTuple, u_nodes::NamedTuple;
+                        baseline=nothing, variate=1) -> NamedTuple
+
+Bridge a two-dimensional Monte Carlo (`mc2d`) decision evaluation directly into
+`DecisionAnalysis.jl` in a single call.
+
+Averages each action's `(nsv × nsu)` [`MCNode`](@ref) in `mc_outcomes` over aleatory
+variability `V` (rows) within every epistemic replicate `U` (columns) to form conditional
+expected utilities `expected_utilities_by_u::Matrix{Float64}`, wraps the epistemic parameter
+nodes `u_nodes` into a `DecisionAnalysis.SampleBelief`, and constructs the corresponding
+`DecisionAnalysis.DecisionProblem`.
+
+Returns `(; problem, belief, expected_utilities_by_u)`.
+
+Requires `using DecisionAnalysis` (extension `ExpertElicitationDecisionAnalysisExt`).
+"""
+function mc_decision_problem(args...; kwargs...)
+    ext = Base.get_extension(ExpertElicitation, :ExpertElicitationDecisionAnalysisExt)
+    ext === nothing &&
+        throw(MissingElicitationExtensionError(:mc_decision_problem, :DecisionAnalysis))
+    return ext._mc_decision_problem(args...; kwargs...)
+end
+
+"""
+    mc_guardrail_audit(mc_obs::NamedTuple, mc_resilience::NamedTuple,
+                       thresholds::NamedTuple, min_probs::NamedTuple;
+                       baseline=nothing, lim=[0.025, 0.975], variate=1,
+                       optimizer=nothing) -> NamedTuple
+
+Run a one-call second-order Monte Carlo Safe Minimum Standard guardrail audit via
+`DecisionAnalysis.guardrail_audit`.
+
+- `mc_obs`: `NamedTuple` mapping action names to primary observable payoff [`MCNode`](@ref)s.
+- `mc_resilience`: either a `NamedTuple` mapping guardrail names to action-keyed
+  `NamedTuple`s of resilience [`MCNode`](@ref)s (multi-guardrail form) or a flat action-keyed
+  `NamedTuple` of resilience [`MCNode`](@ref)s paired with single-entry `thresholds` and
+  `min_probs`.
+- Computes [`mc_prob`](@ref) aleatory failure probability envelopes `[lower, median, upper]`
+  (`direction = :lt`) across epistemic draws `U`, constructs exact epistemic
+  `DecisionAnalysis.ChanceGuardrail`s over the `nsu` draws, and executes
+  `DecisionAnalysis.guardrail_audit`.
+
+Returns `(; audit, problem, guardrails, failure_envelopes)`.
+
+Requires `using DecisionAnalysis` (extension `ExpertElicitationDecisionAnalysisExt`).
+"""
+function mc_guardrail_audit(args...; kwargs...)
+    ext = Base.get_extension(ExpertElicitation, :ExpertElicitationDecisionAnalysisExt)
+    ext === nothing &&
+        throw(MissingElicitationExtensionError(:mc_guardrail_audit, :DecisionAnalysis))
+    return ext._mc_guardrail_audit(args...; kwargs...)
+end
+
+"""
+    mc_evsi(mc_outcomes::NamedTuple, u_nodes::NamedTuple, design;
+            method=nothing, baseline=nothing, rng=Xoshiro(2026),
+            cost=0.0, population=1.0, datasets=nothing, variate=1) -> NamedTuple
+
+Compute continuous second-order epistemic Expected Value of Sample Information (EVSI) and
+Expected Net Benefit of Sampling (ENBS) directly from `mc2d` outcomes and epistemic nodes
+by pairing [`mc_decision_problem`](@ref) with `DecisionAnalysis.evsi`.
+
+- `design`: a `DecisionAnalysis.AbstractStudyDesign` (`BinomialStudy`, `NormalStudy`,
+  `CountStudy`, `OccupancyStudy`, `CaptureRecaptureStudy`, `TwoArmBinomialStudy`,
+  `MvNormalStudy`) or a pre-constructed `ImportanceSampling`, `SummaryStatistics`, or
+  `GaussianApproximation` study.
+- `method`: `nothing` or `:importance_sampling` (default, Menzies 2016 likelihood
+  reweighting), `:summary_statistics` (Strong et al. 2015 spline regression), or any
+  `DecisionAnalysis.AbstractRegression` instance.
+- `cost` and `population`: study cost in payoff units and affected population multiplier for
+  `DecisionAnalysis.enbs` (defaults `cost = 0.0`, `population = 1.0`).
+
+Returns `(; evsi, enbs, evpi, problem, belief, study, cost, population)`.
+
+Requires `using DecisionAnalysis` (extension `ExpertElicitationDecisionAnalysisExt`).
+"""
+function mc_evsi(args...; kwargs...)
+    ext = Base.get_extension(ExpertElicitation, :ExpertElicitationDecisionAnalysisExt)
+    ext === nothing &&
+        throw(MissingElicitationExtensionError(:mc_evsi, :DecisionAnalysis))
+    return ext._mc_evsi(args...; kwargs...)
+end
+
+"""
+    mc_sensitivity_vs_voi(mc_outcomes::NamedTuple, v_nodes::NamedTuple,
+                          u_nodes::NamedTuple; focal_action=first(keys(mc_outcomes)),
+                          method=nothing, baseline=nothing,
+                          lim=[0.025, 0.975], variate=1) -> MCSensitivityVOI
+
+Contrast two-dimensional Monte Carlo tornado sensitivity analysis against continuous
+epistemic Expected Value of Partial Perfect Information (EVPPI) and flag priority
+inversions.
+
+- Aleatory variability inputs (`v_nodes`) are scored via [`tornado_variability`](@ref)
+  (Spearman `r` with epistemic `lim` envelope) and assigned `evppi = 0.0`,
+  `evppi_share = 0.0` (aleatory variability is irreducible by data collection).
+- Epistemic uncertainty inputs (`u_nodes`) are scored via [`tornado_uncertainty`](@ref)
+  (Spearman `r` against the variability mean of `focal_action`) and paired with continuous
+  epistemic `DecisionAnalysis.evppi` and `evppi_share = evppi / evpi`.
+- Detects and classifies every sensitivity-vs-VOI priority inversion
+  (`:aleatory_vs_epistemic` and `:epistemic_rank_reversal`) in `priority_inversions`.
+
+Returns a `Tables.jl`-compatible [`MCSensitivityVOI`](@ref).
+
+Requires `using DecisionAnalysis` (extension `ExpertElicitationDecisionAnalysisExt`).
+"""
+function mc_sensitivity_vs_voi(args...; kwargs...)
+    ext = Base.get_extension(ExpertElicitation, :ExpertElicitationDecisionAnalysisExt)
+    ext === nothing &&
+        throw(MissingElicitationExtensionError(:mc_sensitivity_vs_voi, :DecisionAnalysis))
+    return ext._mc_sensitivity_vs_voi(args...; kwargs...)
+end
+
+"""
     elicited_cpt_to_factor(ecpt::ElicitedCPT)
 
 Convert an [`ElicitedCPT`](@ref) (produced by [`cain_cpt`](@ref), [`noisy_or_cpt`](@ref),
@@ -529,6 +663,51 @@ function Tables.rows(t::TornadoUncertaintyResult)
     end
     return out
 end
+
+Tables.istable(::Type{IDEARoundDiagnostics}) = true
+Tables.rowaccess(::Type{IDEARoundDiagnostics}) = true
+function Tables.rows(d::IDEARoundDiagnostics)
+    return [
+        (;
+            question_id = q.question_id,
+            is_seed = q.is_seed,
+            n_experts = q.n_experts,
+            r1_width = q.r1_width,
+            r2_width = q.r2_width,
+            width_ratio = q.width_ratio,
+            width_compression = q.width_compression,
+            r1_median = q.r1_median,
+            r2_median = q.r2_median,
+            median_shift = q.median_shift,
+            r1_iqr = q.r1_iqr,
+            r2_iqr = q.r2_iqr,
+            iqr_narrowing = q.iqr_narrowing,
+            delta_coverage = q.delta_coverage,
+            delta_winkler = q.delta_winkler,
+            outlier_anchor_flagged = q.outlier_anchor_flagged,
+            herding_flagged = q.herding_flagged,
+        ) for q in d.questions
+    ]
+end
+
+Tables.istable(::Type{TransferBiasEnvelope}) = true
+Tables.rowaccess(::Type{TransferBiasEnvelope}) = true
+function Tables.rows(env::TransferBiasEnvelope)
+    return [
+        (;
+            shift = env.shifts[i],
+            mean = Float64(Statistics.mean(env.distributions[i])),
+            sd = sqrt(max(0.0, Float64(Statistics.var(env.distributions[i])))),
+            q05 = Float64(Distributions.quantile(env.distributions[i], 0.05)),
+            q50 = Float64(Distributions.quantile(env.distributions[i], 0.5)),
+            q95 = Float64(Distributions.quantile(env.distributions[i], 0.95)),
+        ) for i in eachindex(env.shifts)
+    ]
+end
+
+Tables.istable(::Type{MCSensitivityVOI}) = true
+Tables.rowaccess(::Type{MCSensitivityVOI}) = true
+Tables.rows(s::MCSensitivityVOI) = copy(s.rows)
 
 # ==============================================================================
 # 4. Plain-Text Base.show Formatting (no emojis, <= 80 columns)
@@ -901,5 +1080,110 @@ function Base.show(io::IO, ::MIME"text/plain", t::TornadoUncertaintyResult)
             for i in eachindex(t.inputs)
     ]
     _print_table(io, headers, rows)
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", q::QuestionRoundDiagnostic)
+    print(
+        io, "QuestionRoundDiagnostic(:", q.question_id, ", n=", q.n_experts,
+        ", width_ratio=", _fmt_num(q.width_ratio; digits = 3),
+        ", med_shift=", _fmt_num(q.median_shift; digits = 3),
+        ", iqr_narrow=", _fmt_num(q.iqr_narrowing; digits = 3),
+        ", herding=", q.herding_flagged, ")"
+    )
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", d::IDEARoundDiagnostics)
+    println(
+        io, "IDEARoundDiagnostics(\"", d.workshop_title, "\", R", d.round1, "->R",
+        d.round2, ", ", d.n_questions, " question(s), ", d.n_seed_questions,
+        " seed(s), herding=", d.herding_flagged, ")"
+    )
+    rows = [
+        [
+            String(q.question_id),
+            _fmt_num(q.width_ratio; digits = 3),
+            _fmt_num(q.median_shift; digits = 3),
+            _fmt_num(q.iqr_narrowing; digits = 3),
+            q.delta_coverage === nothing ? "-" : _fmt_num(q.delta_coverage; digits = 3),
+            q.delta_winkler === nothing ? "-" : _fmt_num(q.delta_winkler; digits = 3),
+            q.herding_flagged ? "FLAG" : "ok",
+        ] for q in d.questions
+    ]
+    _print_table(io, ["question", "w_ratio", "d_med", "iqr_nar", "d_cov", "d_wink", "status"], rows)
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", c::ConditionalQuantileJudgement)
+    print(
+        io, "ConditionalQuantileJudgement(:", c.response_variable, " | :",
+        c.condition_variable, "=", _fmt_num(c.condition_value), ", ",
+        length(c.judgement.probs), " quantiles, expert=:", c.expert, ")"
+    )
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", m::ConditionalElicitationModel)
+    println(
+        io, "ConditionalElicitationModel(:", m.response_variable, " | :",
+        m.condition_variable, ", ", length(m.cond_vals), " anchors, family=:",
+        m.family, ", interp=:", m.interpolation, ")"
+    )
+    rows = [
+        [
+            _fmt_num(m.cond_vals[k]),
+            _fmt_num(Distributions.quantile(m.distributions[k], 0.1)),
+            _fmt_num(m.medians[k]),
+            _fmt_num(Distributions.quantile(m.distributions[k], 0.9)),
+        ] for k in eachindex(m.cond_vals)
+    ]
+    _print_table(io, [String(m.condition_variable), "q10", "q50", "q90"], rows)
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", s::ProxyTransferShift)
+    print(
+        io, "ProxyTransferShift(shift=[", _fmt_num(s.shift_lower), ", ",
+        _fmt_num(s.shift_upper), "], var_infl=", _fmt_num(s.variance_inflation; digits = 3),
+        ", bounds=[", _fmt_num(s.bounds[1]), ", ", _fmt_num(s.bounds[2]), "])"
+    )
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", env::TransferBiasEnvelope)
+    println(
+        io, "TransferBiasEnvelope(", length(env.shifts), " grid points, shift=[",
+        _fmt_num(env.shift.shift_lower), ", ", _fmt_num(env.shift.shift_upper),
+        "], var_infl=", _fmt_num(env.shift.variance_inflation; digits = 3), ")"
+    )
+    rows = [
+        [
+            _fmt_num(env.shifts[i]),
+            _fmt_num(Statistics.mean(env.distributions[i])),
+            _fmt_num(sqrt(max(0.0, Statistics.var(env.distributions[i])))),
+        ] for i in eachindex(env.shifts)
+    ]
+    _print_table(io, ["shift", "mean", "sd"], rows)
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", s::MCSensitivityVOI)
+    println(
+        io, "MCSensitivityVOI(focal=:", s.focal_action, ", EVPI=", _fmt_num(s.evpi),
+        ", method=:", s.method, ", inversions=", length(s.priority_inversions), ")"
+    )
+    rows = [
+        [
+            String(r.parameter),
+            String(r.dimension),
+            _fmt_num(r.spearman_r; digits = 3),
+            _fmt_num(r.evppi; digits = 4),
+            _fmt_num(r.evppi_share; digits = 3),
+            string(r.sensitivity_rank),
+            string(r.voi_rank),
+        ] for r in s.rows
+    ]
+    _print_table(io, ["param", "dim", "r", "evppi", "share", "s_rk", "v_rk"], rows)
     return nothing
 end

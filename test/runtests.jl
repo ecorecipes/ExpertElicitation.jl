@@ -26,6 +26,7 @@ using Tables
     include("test_cpt.jl")
     include("test_mcda_weights.jl")
     include("test_extensions.jl")
+    include("test_v013.jl")
     include("test_algebraic_laws.jl")
     include("test_validation.jl")
     include("test_docstrings.jl")
