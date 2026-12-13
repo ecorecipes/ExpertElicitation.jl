@@ -279,8 +279,11 @@ end
     noisy_or_cpt(inhibitor_probs; leak=0.0, parent_names=nothing, child_name=:effect,
                  parent_states=nothing, child_states=[:absent, :present]) -> ElicitedCPT
 
-Construct an exact Henrion (1989) leaky Noisy-OR conditional probability table from parent
-inhibitor probabilities `q_i = P(X = absent | P_i = present, P_{-i} = absent) ∈ [0, 1]`
+Construct an exact Díez (1993) leak-exclusive leaky Noisy-OR conditional probability table
+(following Henrion 1989 / Díez 1993) from **leak-exclusive parent inhibitor probabilities**
+`q_i = 1 - p_i ∈ [0, 1]` (where `p_i` is the causal activation probability that parent `P_i`
+alone triggers `X` in the absence of background leak; note that under the leak-exclusive
+convention, `P(X = absent | P_i = present, P_{-i} = absent) = (1 - leak) * q_i`)
 and background leak probability `leak = P(X = present | all P_i = absent) ∈ [0, 1]`:
 
 ```math
