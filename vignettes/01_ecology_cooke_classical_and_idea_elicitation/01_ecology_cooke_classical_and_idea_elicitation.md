@@ -169,10 +169,12 @@ Notice how Cooke’s Classical Model cleanly separates statistical
 accuracy from sheer sharpness: overconfident experts `e7` and `e8`
 attain the **highest raw information scores** (narrowest intervals), yet
 their calibration scores collapse below $10^{-4}$, earning zero weight
-under the optimal significance threshold $\alpha^*$. Meanwhile, the
-well-calibrated experts `e1`–`e3` dominate the performance-weighted
-Decision Maker (`PW-DM`), outperforming the Equal-Weight Decision Maker
-(`EW-DM`) in combined score.
+under the optimal significance threshold $\alpha^* =$ 0.5505. Meanwhile,
+only e1 and e2 exceed $\alpha^*$ and carry all of the weight in the
+performance-weighted Decision Maker (`PW-DM`), outperforming the
+Equal-Weight Decision Maker (`EW-DM`) in combined score, while e3, e4,
+e5, e6, e7, e8 receive zero weight (including `e3`, whose calibration
+score $C =$ 0.1135 falls below $\alpha^*$).
 
 ``` julia
 plt_cal = scatter(ck_global.information_seed, ck_global.calibration;
@@ -268,9 +270,10 @@ png_figure(plt_cv)
 ![](01_ecology_cooke_classical_and_idea_elicitation_files/figure-commonmark/cell-6-output-1.png)
 
 Across all ten held-out folds, `PW-DM` retains substantially higher
-out-of-sample combined score than `EW-DM`, and the weight-stability bars
-confirm that zero weight is consistently assigned to the miscalibrated
-experts `e6`–`e8` even when any single seed question is removed.
+out-of-sample combined score (0.4224 vs. 0.0002) than `EW-DM`, and the
+weight-stability bars confirm that positive weight stays concentrated on
+e1 and e2, while zero weight is consistently assigned to e3, e4, e5, e6,
+e7, e8 across every leave-one-seed-out fold.
 
 ## Part 3: IDEA four-step protocol — Round 1 to Round 2 convergence (Hemming et al. 2018)
 

@@ -136,9 +136,13 @@ md_table(["Expert / DM", "Calibration C(e)", "Info I_seed(e)", "C * I", "PW weig
 Notice how Cooke's Classical Model cleanly separates statistical accuracy from sheer
 sharpness: overconfident experts `e7` and `e8` attain the **highest raw information scores**
 (narrowest intervals), yet their calibration scores collapse below $10^{-4}$, earning zero
-weight under the optimal significance threshold $\alpha^*$. Meanwhile, the well-calibrated
-experts `e1`–`e3` dominate the performance-weighted Decision Maker (`PW-DM`), outperforming
-the Equal-Weight Decision Maker (`EW-DM`) in combined score.
+weight under the optimal significance threshold $\alpha^* =$ `{julia} fmt(ck_global.alpha_star; digits=4)`.
+Meanwhile, only `{julia} join(String.(ck_global.experts[ck_global.global_weights .> 0]), " and ")`
+exceed $\alpha^*$ and carry all of the weight in the performance-weighted Decision Maker
+(`PW-DM`), outperforming the Equal-Weight Decision Maker (`EW-DM`) in combined score, while
+`{julia} join(String.(ck_global.experts[ck_global.global_weights .== 0]), ", ")` receive zero
+weight (including `e3`, whose calibration score $C =$ `{julia} fmt(ck_global.calibration[3]; digits=4)`
+falls below $\alpha^*$).
 
 ```{julia}
 plt_cal = scatter(ck_global.information_seed, ck_global.calibration;
@@ -214,9 +218,10 @@ png_figure(plt_cv)
 ```
 
 Across all ten held-out folds, `PW-DM` retains substantially higher out-of-sample combined
-score than `EW-DM`, and the weight-stability bars confirm that zero weight is consistently
-assigned to the miscalibrated experts `e6`–`e8` even when any single seed question is
-removed.
+score (`{julia} fmt(cv.pw_oos_combined; digits=4)` vs. `{julia} fmt(cv.ew_oos_combined; digits=4)`)
+than `EW-DM`, and the weight-stability bars confirm that positive weight stays concentrated on
+`{julia} join(String.(cv.experts[mean_fw .> 0]), " and ")`, while zero weight is consistently
+assigned to `{julia} join(String.(cv.experts[mean_fw .== 0]), ", ")` across every leave-one-seed-out fold.
 
 ## Part 3: IDEA four-step protocol — Round 1 to Round 2 convergence (Hemming et al. 2018)
 

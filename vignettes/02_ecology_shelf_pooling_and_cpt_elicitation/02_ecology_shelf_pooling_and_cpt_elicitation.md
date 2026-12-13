@@ -293,7 +293,8 @@ Network** using all four structured CPT elicitation methods:
 4.  **`ranked_node_cpt`**
     (`CatchmentCondition | StreamHealth, MacroStress`): Fenton, Neil &
     Caballero (2007) truncated-normal ranked node on $[0, 1]$, comparing
-    `:wmean` and `:wmin` (limiting-factor ecology).
+    `:wmean` against limiting-factor ecology (`:wmax` on the shared
+    best-to-worst degradation scale).
 
 ``` julia
 # 1. Cain (2001) CPT for StreamHealth
@@ -324,8 +325,12 @@ ec_stress = noisy_max_cpt([m_sed, m_pes]; leak_dist=[0.88, 0.10, 0.02],
                           child_name=:MacroStress,
                           child_states=[:low, :medium, :high])
 
-# 4. Fenton et al. (2007) Ranked Node for CatchmentCondition (ordered worst->best)
-# Reverse StreamHealth & MacroStress states conceptually by using ordered quality labels
+# 4. Fenton et al. (2007) Ranked Node for CatchmentCondition.
+# Both parents and the child share a best->worst orientation on [0, 1]
+# (index 1 = best: :good health, :low stress, :high condition;
+#  index 3 = worst: :poor health, :high stress, :low condition).
+# Hence :wmean is symmetric in direction, while limiting-factor ecology
+# (worst parent drags condition down toward index 3 / :low) uses :wmax on this scale.
 ec_cond_mean = ranked_node_cpt([2.0, 1.5], [3, 3], 3;
                                function_type=:wmean, variance=0.04,
                                parent_names=[:StreamHealth, :MacroStress],
@@ -334,13 +339,13 @@ ec_cond_mean = ranked_node_cpt([2.0, 1.5], [3, 3], 3;
                                child_name=:CatchmentCondition,
                                child_states=[:high, :moderate, :low])
 
-ec_cond_wmin = ranked_node_cpt([2.0, 1.5], [3, 3], 3;
-                               function_type=:wmin, variance=0.04,
-                               parent_names=[:StreamHealth, :MacroStress],
-                               parent_states=[[:good, :moderate, :poor],
-                                              [:low, :medium, :high]],
-                               child_name=:CatchmentCondition,
-                               child_states=[:high, :moderate, :low])
+ec_cond_lim = ranked_node_cpt([2.0, 1.5], [3, 3], 3;
+                              function_type=:wmax, variance=0.04,
+                              parent_names=[:StreamHealth, :MacroStress],
+                              parent_states=[[:good, :moderate, :poor],
+                                             [:low, :medium, :high]],
+                              child_name=:CatchmentCondition,
+                              child_states=[:high, :moderate, :low])
 
 # Construct BayesianNetworks.BayesModel and bind all elicited CPTs directly!
 bn = bayesnet(:Flow => [:high, :medium, :low],
@@ -379,19 +384,26 @@ m_base = bind_elicited_cpt(m_base, ec_cond_mean)
 # Compare baseline vs. management intervention do(Riparian = :intact, Runoff = :low)
 m_restore = do_intervention(do_intervention(m_base, :Riparian => :intact), :Runoff => :low)
 
+# Also compare against the limiting-factor (:wmax on best->worst scale) CatchmentCondition CPT
+m_base_lim = bind_elicited_cpt(m_base, ec_cond_lim)
+m_restore_lim = do_intervention(do_intervention(m_base_lim, :Riparian => :intact), :Runoff => :low)
+
 p_h_base = marginal(m_base, :StreamHealth)
 p_h_rest = marginal(m_restore, :StreamHealth)
 p_b_base = marginal(m_base, :AlgalBloom)
 p_b_rest = marginal(m_restore, :AlgalBloom)
 p_c_base = marginal(m_base, :CatchmentCondition)
 p_c_rest = marginal(m_restore, :CatchmentCondition)
+p_c_lim_base = marginal(m_base_lim, :CatchmentCondition)
+p_c_lim_rest = marginal(m_restore_lim, :CatchmentCondition)
 
 bn_rows = [
     ["P(StreamHealth = good)", probability(p_h_base, :good), probability(p_h_rest, :good)],
     ["P(StreamHealth = poor)", probability(p_h_base, :poor), probability(p_h_rest, :poor)],
     ["P(AlgalBloom = present)", probability(p_b_base, :present), probability(p_b_rest, :present)],
-    ["P(CatchmentCondition = high)", probability(p_c_base, :high), probability(p_c_rest, :high)],
-    ["P(CatchmentCondition = low)", probability(p_c_base, :low), probability(p_c_rest, :low)],
+    ["P(CatchmentCondition = high) [wmean]", probability(p_c_base, :high), probability(p_c_rest, :high)],
+    ["P(CatchmentCondition = low) [wmean]", probability(p_c_base, :low), probability(p_c_rest, :low)],
+    ["P(CatchmentCondition = high) [limiting-factor]", probability(p_c_lim_base, :high), probability(p_c_lim_rest, :high)],
 ]
 md_table(["Catchment query", "Baseline", "do(Riparian=intact, Runoff=low)"], bn_rows; digits=4)
 ```
@@ -401,13 +413,14 @@ md_table(["Catchment query", "Baseline", "do(Riparian=intact, Runoff=low)"], bn_
     Compatibility for :MacroStress -> true
     Compatibility for :CatchmentCondition -> true
 
-| Catchment query              | Baseline | do(Riparian=intact, Runoff=low) |
-|:-----------------------------|---------:|--------------------------------:|
-| P(StreamHealth = good)       |   0.3855 |                           0.657 |
-| P(StreamHealth = poor)       |   0.3509 |                          0.1105 |
-| P(AlgalBloom = present)      |   0.5756 |                          0.2776 |
-| P(CatchmentCondition = high) |   0.2764 |                          0.3926 |
-| P(CatchmentCondition = low)  |   0.2661 |                           0.152 |
+| Catchment query | Baseline | do(Riparian=intact, Runoff=low) |
+|:---|---:|---:|
+| P(StreamHealth = good) | 0.3855 | 0.657 |
+| P(StreamHealth = poor) | 0.3509 | 0.1105 |
+| P(AlgalBloom = present) | 0.5756 | 0.2776 |
+| P(CatchmentCondition = high) \[wmean\] | 0.2764 | 0.3926 |
+| P(CatchmentCondition = low) \[wmean\] | 0.2661 | 0.152 |
+| P(CatchmentCondition = high) \[limiting-factor\] | 0.2288 | 0.3278 |
 
 ``` julia
 M_bn = [probability(p_h_base, :good)    probability(p_h_rest, :good);
@@ -423,8 +436,10 @@ png_figure(plt_bn)
 ![](02_ecology_shelf_pooling_and_cpt_elicitation_files/figure-commonmark/cell-10-output-1.png)
 
 Restoring intact riparian buffers and reducing agricultural runoff
-raises `P(StreamHealth = good)` from `0.386` to `0.657`, more than
-halves algal bloom risk from `0.576` to `0.278`, and lifts
-`P(CatchmentCondition = high)` from `0.276` to `0.393` — all inferred
-directly in `BayesianNetworks.jl` from compact, auditable structured
-expert CPTs.
+raises `P(StreamHealth = good)` from 0.386 to 0.657, more than halves
+algal bloom risk from 0.576 to 0.278, and lifts
+`P(CatchmentCondition = high)` from 0.276 to 0.393 under `:wmean`
+(versus 0.229 to 0.328 under limiting-factor aggregation, where
+unresolved macroinvertebrate stress caps overall catchment recovery) —
+all inferred directly in `BayesianNetworks.jl` from compact, auditable
+structured expert CPTs.
